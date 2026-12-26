@@ -16,8 +16,12 @@ KCM.SimpleKCM {
     property int cfg_popupModeDefault
     property alias cfg_popupAlign: alignBox.currentIndex
     property int cfg_popupAlignDefault
-    property alias cfg_popupOffsetX: offsetXSpin.value
+    property int cfg_popupCorner
+    property int cfg_popupCornerDefault
+    property alias cfg_popupOffsetX: offsetXSlider.value
     property int cfg_popupOffsetXDefault
+    property alias cfg_popupGap: gapSlider.value
+    property int cfg_popupGapDefault
     property alias cfg_panelOpacity: panelOpSlider.value
     property alias cfg_glassTint: glassTintSlider.value
     property alias cfg_glassBlur: glassBlurSlider.value
@@ -57,7 +61,7 @@ KCM.SimpleKCM {
         }
         QQC2.CheckBox { id: glassCheck; Kirigami.FormData.label: "Cam efekti:"; text: "İnce kenarlık ve ışık degradesi" }
 
-        Item { Kirigami.FormData.isSection: true; Kirigami.FormData.label: "Arka plan" }
+        Item { Kirigami.FormData.isSection: true; Kirigami.FormData.label: "Açılır pencere ve konum" }
         QQC2.ComboBox {
             id: popupBox
             Kirigami.FormData.label: "Açılır pencere:"
@@ -65,16 +69,65 @@ KCM.SimpleKCM {
         }
         QQC2.ComboBox {
             id: alignBox
-            Kirigami.FormData.label: "Açılış hizalaması:"
+            Kirigami.FormData.label: "Konum modu:"
             enabled: popupBox.currentIndex === 1
-            model: ["Ortala (buton merkezinde)", "Sola hizala (butonun sol kenarı = 0)", "Sağa hizala (butonun sağ kenarı)"]
+            model: [
+                "Akıllı Otomatik (ekran kenarına göre kendini hizalar)",
+                "Butonun Solu (tıklanan yerin sol kenarı = 0)",
+                "Butonu Ortala",
+                "Butonun Sağı (tıklanan yerin sağ kenarı)",
+                "Sabit Ekran Konumu (aşağıdan seç)"
+            ]
         }
-        QQC2.SpinBox {
-            id: offsetXSpin
-            Kirigami.FormData.label: "Yatay kaydırma (px):"
+        // 3x2 Görsel ekran konumu seçicisi
+        GridLayout {
+            Kirigami.FormData.label: "Ekran konumu:"
+            visible: popupBox.currentIndex === 1 && alignBox.currentIndex === 4
+            columns: 3
+            columnSpacing: 6
+            rowSpacing: 6
+            Repeater {
+                model: ["Sol Üst", "Orta Üst", "Sağ Üst", "Sol Alt", "Orta Alt", "Sağ Alt"]
+                delegate: ActionButton {
+                    required property int index
+                    required property string modelData
+                    text: modelData
+                    highlighted: cfg_popupCorner === index
+                    implicitHeight: 30
+                    leftPadding: 10; rightPadding: 10
+                    onClicked: cfg_popupCorner = index
+                }
+            }
+        }
+        RowLayout {
+            Kirigami.FormData.label: "Panelden boşluk:"
             enabled: popupBox.currentIndex === 1
-            from: -400; to: 400; stepSize: 5
+            QQC2.Slider { id: gapSlider; from: 0; to: 48; stepSize: 2 }
+            QQC2.Label { text: Math.round(gapSlider.value) + " px"; Layout.minimumWidth: 42 }
         }
+        RowLayout {
+            Kirigami.FormData.label: "Yatay ince ayar:"
+            enabled: popupBox.currentIndex === 1
+            QQC2.Slider { id: offsetXSlider; from: -300; to: 300; stepSize: 5 }
+            QQC2.Label { text: (Math.round(offsetXSlider.value) > 0 ? "+" : "") + Math.round(offsetXSlider.value) + " px"; Layout.minimumWidth: 50 }
+            ActionButton {
+                text: "0"
+                flat: true
+                implicitHeight: 26
+                leftPadding: 8; rightPadding: 8
+                enabled: offsetXSlider.value !== 0
+                onClicked: offsetXSlider.value = 0
+            }
+        }
+        QQC2.Label {
+            Layout.maximumWidth: Kirigami.Units.gridUnit * 24
+            wrapMode: Text.WordWrap
+            opacity: 0.65
+            font.pixelSize: 11
+            text: "Akıllı Otomatik mod, panelin hangi kenarda (alt/üst/sol/sağ) ve butonun ekranın neresinde olduğuna bakıp pencereyi taşmadan konumlandırır."
+        }
+
+        Item { Kirigami.FormData.isSection: true; Kirigami.FormData.label: "Arka plan" }
         QQC2.ComboBox {
             id: bgBox
             Kirigami.FormData.label: "Panel arka planı:"

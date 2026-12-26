@@ -127,7 +127,7 @@ Item {
     function q(s) { return P.shq(s) }
 
     // ───────── Betikler ─────────
-    readonly property string pollScript: `export LC_ALL=C
+    readonly property string pollScript: `export LC_ALL=C.UTF-8 2>/dev/null || export LC_ALL=C.UTF-8 2>/dev/null || export LC_ALL=C
 echo "wl=$(nmcli -t -f ACTIVE,SSID,SIGNAL dev wifi list --rescan no 2>/dev/null | grep '^yes:' | head -1)"
 echo "wifi=$(nmcli radio wifi 2>/dev/null)"
 I=$(ip route show default 2>/dev/null | awk '{print $5; exit}')
@@ -152,10 +152,20 @@ else
   echo "bri=$(gdbus call --session --dest org.kde.Solid.PowerManagement --object-path $P --method $L.brightness 2>/dev/null | grep -o '[0-9][0-9]*' | tail -1)"
   echo "brimax=$(gdbus call --session --dest org.kde.Solid.PowerManagement --object-path $P --method $L.brightnessMax 2>/dev/null | grep -o '[0-9][0-9]*' | tail -1)"
 fi
+if [ -z "$D" ] && command -v brightnessctl >/dev/null 2>&1; then
+  BC=$(brightnessctl g 2>/dev/null); BM=$(brightnessctl m 2>/dev/null)
+  if [ -n "$BC" ] && [ -n "$BM" ]; then echo "briapi=ctl"; echo "bri=$BC"; echo "brimax=$BM"; fi
+fi
 echo "cpu=$(head -1 /proc/stat)"
 echo "mem=$(awk '/MemTotal/{t=$2} /MemAvailable/{a=$2} END{print t" "a}' /proc/meminfo)"
-echo "vol=$(pactl get-sink-volume @DEFAULT_SINK@ 2>/dev/null | head -1)"
-echo "mute=$(pactl get-sink-mute @DEFAULT_SINK@ 2>/dev/null)"
+if command -v pactl >/dev/null 2>&1; then
+  echo "vol=$(pactl get-sink-volume @DEFAULT_SINK@ 2>/dev/null | head -1)"
+  echo "mute=$(pactl get-sink-mute @DEFAULT_SINK@ 2>/dev/null)"
+elif command -v wpctl >/dev/null 2>&1; then
+  WV=$(wpctl get-volume @DEFAULT_AUDIO_SINK@ 2>/dev/null)
+  echo "vol=$(echo "$WV" | awk '{printf "%d%%", $2*100}')"
+  echo "$WV" | grep -qi MUTED && echo "mute=yes" || echo "mute=no"
+fi
 B=$(ls -d /sys/class/power_supply/BAT* 2>/dev/null | head -1)
 if [ -n "$B" ]; then
   E=energy; [ -e $B/energy_now ] || E=charge
@@ -179,19 +189,19 @@ if [ -d "$w" ]; then w=$(ls -S "$w"/contents/images/* 2>/dev/null | head -1); fi
 echo "wall=$w"
 (command -v nmcli >/dev/null 2>&1 && nmcli -t -f TYPE dev 2>/dev/null | grep -q '^wifi$') && echo "cap_wifi=1" || echo "cap_wifi=0"
 (command -v bluetoothctl >/dev/null 2>&1 && bluetoothctl list 2>/dev/null | grep -q '^Controller') && echo "cap_bt=1" || echo "cap_bt=0"
-(command -v pactl >/dev/null 2>&1 && pactl info >/dev/null 2>&1) && echo "cap_audio=1" || echo "cap_audio=0"
+((command -v pactl >/dev/null 2>&1 && pactl info >/dev/null 2>&1) || (command -v wpctl >/dev/null 2>&1 && wpctl get-volume @DEFAULT_AUDIO_SINK@ >/dev/null 2>&1)) && echo "cap_audio=1" || echo "cap_audio=0"
 (gdbus call --session --dest org.kde.KWin.NightLight --object-path /org/kde/KWin/NightLight --method org.freedesktop.DBus.Properties.Get org.kde.KWin.NightLight available 2>/dev/null | grep -q true || gdbus call --session --dest org.kde.KWin --object-path /ColorCorrect --method org.freedesktop.DBus.Properties.Get org.kde.kwin.ColorCorrect available 2>/dev/null | grep -q true) && echo "cap_night=1" || echo "cap_night=0"
 (gdbus call --session --dest org.freedesktop.DBus --object-path /org/freedesktop/DBus --method org.freedesktop.DBus.NameHasOwner org.freedesktop.Notifications 2>/dev/null | grep -q true) && echo "cap_dnd=1" || echo "cap_dnd=0"
 command -v spectacle >/dev/null 2>&1 && echo "cap_shot=1" || echo "cap_shot=0"
 command -v plasma-apply-colorscheme >/dev/null 2>&1 && echo "cap_theme=1" || echo "cap_theme=0"
 command -v systemd-inhibit >/dev/null 2>&1 && echo "cap_caf=1" || echo "cap_caf=0"`
 
-    readonly property string wifiListScript: `export LC_ALL=C; nmcli -t -f IN-USE,SSID,SIGNAL,SECURITY dev wifi list --rescan no 2>/dev/null; echo '##saved'; nmcli -t -f NAME,TYPE,DEVICE,TIMESTAMP connection show 2>/dev/null`
-    readonly property string netDetailsScript: `export LC_ALL=C
+    readonly property string wifiListScript: `export LC_ALL=C.UTF-8 2>/dev/null || export LC_ALL=C; nmcli -t -f IN-USE,SSID,SIGNAL,SECURITY dev wifi list --rescan no 2>/dev/null; echo '##saved'; nmcli -t -f NAME,TYPE,DEVICE,TIMESTAMP connection show 2>/dev/null`
+    readonly property string netDetailsScript: `export LC_ALL=C.UTF-8 2>/dev/null || export LC_ALL=C
 i=$(nmcli -t -f DEVICE,TYPE dev 2>/dev/null | sed -n 's/:wifi$//p' | head -1)
 nmcli -t -f IP4.ADDRESS,IP4.GATEWAY,IP4.DNS,GENERAL.HWADDR dev show "$i" 2>/dev/null
 nmcli -t -f ACTIVE,SSID,BSSID,RATE,SIGNAL,SECURITY dev wifi list --rescan no 2>/dev/null | grep '^yes:'`
-    readonly property string kdcScript: `export LC_ALL=C
+    readonly property string kdcScript: `export LC_ALL=C.UTF-8 2>/dev/null || export LC_ALL=C
 if command -v kdeconnect-cli >/dev/null 2>&1; then
   echo "kdc_present=1"
   kdeconnect-cli -l --id-name-only 2>/dev/null | while read -r id name; do
@@ -207,8 +217,8 @@ if command -v kdeconnect-cli >/dev/null 2>&1; then
     echo "kdc=$id|$name|$reach|$paired|$type|$ch|$chg"
   done
 fi`
-    readonly property string btListScript: `export LC_ALL=C; echo '##paired'; bluetoothctl devices Paired 2>/dev/null | grep '^Device'; echo '##conn'; bluetoothctl devices Connected 2>/dev/null | grep '^Device'; echo '##all'; bluetoothctl devices 2>/dev/null | grep '^Device'; echo '##info'; for m in $(bluetoothctl devices Paired 2>/dev/null | grep '^Device' | cut -d' ' -f2); do echo "bti=$m|$(bluetoothctl info $m 2>/dev/null | grep -E 'Icon:|Paired:|Trusted:|Battery Percentage:' | tr -s '[:space:]' ' ')"; done`
-    readonly property string displayScript: `export LC_ALL=C
+    readonly property string btListScript: `export LC_ALL=C.UTF-8 2>/dev/null || export LC_ALL=C; echo '##paired'; bluetoothctl devices Paired 2>/dev/null | grep '^Device'; echo '##conn'; bluetoothctl devices Connected 2>/dev/null | grep '^Device'; echo '##all'; bluetoothctl devices 2>/dev/null | grep '^Device'; echo '##info'; for m in $(bluetoothctl devices Paired 2>/dev/null | grep '^Device' | cut -d' ' -f2); do echo "bti=$m|$(bluetoothctl info $m 2>/dev/null | grep -E 'Icon:|Paired:|Trusted:|Battery Percentage:' | tr -s '[:space:]' ' ')"; done`
+    readonly property string displayScript: `export LC_ALL=C.UTF-8 2>/dev/null || export LC_ALL=C
 S=org.kde.ScreenBrightness; O=/org/kde/ScreenBrightness
 for d in $(gdbus call --session --dest $S --object-path $O --method org.freedesktop.DBus.Properties.Get $S DisplaysDBusNames 2>/dev/null | grep -o "'[^']*'" | tr -d "'"); do
   P=$O/$d
@@ -219,7 +229,7 @@ K=org.kde.Solid.PowerManagement.Actions.KeyboardBrightnessControl; KP=/org/kde/S
 kb=$(gdbus call --session --dest org.kde.Solid.PowerManagement --object-path $KP --method $K.keyboardBrightness 2>/dev/null | grep -o '[0-9][0-9]*' | tail -1)
 km=$(gdbus call --session --dest org.kde.Solid.PowerManagement --object-path $KP --method $K.keyboardBrightnessMax 2>/dev/null | grep -o '[0-9][0-9]*' | tail -1)
 if [ -n "$kb" ]; then echo "kb=$kb|$km"; fi`
-    readonly property string sinksScript: `export LC_ALL=C; echo "def=$(pactl get-default-sink 2>/dev/null)"; echo "defsrc=$(pactl get-default-source 2>/dev/null)"; echo "sinks=$(pactl -f json list sinks 2>/dev/null | tr -s '[:space:]' ' ')"; echo "sources=$(pactl -f json list sources 2>/dev/null | tr -s '[:space:]' ' ')"; echo "inputs=$(pactl -f json list sink-inputs 2>/dev/null | tr -s '[:space:]' ' ')"; echo "cards=$(pactl -f json list cards 2>/dev/null | tr -s '[:space:]' ' ')"; echo '##short'`
+    readonly property string sinksScript: `export LC_ALL=C.UTF-8 2>/dev/null || export LC_ALL=C; echo "def=$(pactl get-default-sink 2>/dev/null)"; echo "defsrc=$(pactl get-default-source 2>/dev/null)"; echo "sinks=$(pactl -f json list sinks 2>/dev/null | tr -s '[:space:]' ' ')"; echo "sources=$(pactl -f json list sources 2>/dev/null | tr -s '[:space:]' ' ')"; echo "inputs=$(pactl -f json list sink-inputs 2>/dev/null | tr -s '[:space:]' ' ')"; echo "cards=$(pactl -f json list cards 2>/dev/null | tr -s '[:space:]' ' ')"; echo '##short'`
 
     // ───────── Anketleme ─────────
     function applyPoll(out) {
@@ -508,14 +518,20 @@ if [ -n "$kb" ]; then echo "kb=$kb|$km"; fi`
         var val = Math.max(1, Math.round(v * briMax))
         if (briApi === "new")
             run("gdbus call --session --dest org.kde.ScreenBrightness --object-path /org/kde/ScreenBrightness/" + briId + " --method org.kde.ScreenBrightness.Display.SetBrightness " + val + " 1")
+        else if (briApi === "ctl")
+            run("brightnessctl s " + Math.max(1, Math.round(v * 100)) + "%")
         else
             run("gdbus call --session --dest org.kde.Solid.PowerManagement --object-path /org/kde/Solid/PowerManagement/Actions/BrightnessControl --method org.kde.Solid.PowerManagement.Actions.BrightnessControl.setBrightness " + val)
     }
     function setVolume(v) {
         volume = v; muted = false
-        run("pactl set-sink-mute @DEFAULT_SINK@ 0; pactl set-sink-volume @DEFAULT_SINK@ " + Math.round(v * 100) + "%")
+        var pct = Math.round(v * 100)
+        run("if command -v pactl >/dev/null 2>&1; then pactl set-sink-mute @DEFAULT_SINK@ 0; pactl set-sink-volume @DEFAULT_SINK@ " + pct + "%; elif command -v wpctl >/dev/null 2>&1; then wpctl set-mute @DEFAULT_AUDIO_SINK@ 0; wpctl set-volume @DEFAULT_AUDIO_SINK@ " + pct + "%; fi")
     }
-    function toggleMute() { muted = !muted; runLater("pactl set-sink-mute @DEFAULT_SINK@ toggle") }
+    function toggleMute() {
+        muted = !muted
+        runLater("if command -v pactl >/dev/null 2>&1; then pactl set-sink-mute @DEFAULT_SINK@ toggle; elif command -v wpctl >/dev/null 2>&1; then wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle; fi")
+    }
     function setSink(name) {
         defaultSink = name
         run("pactl set-default-sink " + q(name) + "; for i in $(pactl list short sink-inputs | cut -f1); do pactl move-sink-input $i " + q(name) + "; done; echo ok",
@@ -527,7 +543,7 @@ if [ -n "$kb" ]; then echo "kb=$kb|$km"; fi`
         var cmd = (net.kind && net.kind !== "wifi") ? "nmcli connection up id " + q(net.ssid) : (net.saved && !password)
             ? "nmcli connection up id " + q(net.ssid)
             : "nmcli dev wifi connect " + q(net.ssid) + (password ? " password " + q(password) : "")
-        run("export LC_ALL=C; " + cmd + " 2>&1; echo \"##rc=$?\"", function (o) {
+        run("export LC_ALL=C.UTF-8 2>/dev/null || export LC_ALL=C; " + cmd + " 2>&1; echo \"##rc=$?\"", function (o) {
             wifiBusy = ""
             var m = /##rc=(\d+)/.exec(o)
             if (m && m[1] !== "0") wifiError = (o.split("\n")[0] || "Bağlanılamadı").replace(/^Error:\s*/, "")

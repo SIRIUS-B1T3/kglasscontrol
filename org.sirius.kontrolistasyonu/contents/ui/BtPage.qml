@@ -61,7 +61,7 @@ Item {
                     spacing: 10
                     Item {
                         Layout.preferredWidth: 30; Layout.preferredHeight: 30
-                        SysIcon { anchors.fill: parent; names: [row.modelData.icon, "bluetooth", "preferences-system-bluetooth"] }
+                        SysIcon { anchors.fill: parent; names: [row.modelData.icon, "network-bluetooth", "preferences-system-bluetooth", "bluetooth"] }
                     }
                     ColumnLayout {
                         Layout.fillWidth: true

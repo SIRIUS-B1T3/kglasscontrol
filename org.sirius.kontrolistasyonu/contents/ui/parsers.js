@@ -220,7 +220,7 @@ function wifiIcons(on, connected, sig, eth) {
 
 function volIcons(vol, muted) {
     var n = (muted || vol <= 0.001) ? "muted" : (vol < 0.34 ? "low" : (vol < 0.67 ? "medium" : "high"))
-    return ["audio-volume-" + n, "audio-volume-" + n + "-symbolic", "audio-speakers"]
+    return ["audio-volume-" + n, "audio-volume-" + n + "-symbolic", "audio-speakers-symbolic", "audio-speakers"]
 }
 
 function batIcons(pct, charging) {
@@ -228,7 +228,7 @@ function batIcons(pct, charging) {
     var l = String(Math.round(p / 10) * 10)
     while (l.length < 3) l = "0" + l
     var base = "battery-" + l
-    return charging ? [base + "-charging", "battery-charging", base, "battery"] : [base, "battery", "battery-full"]
+    return charging ? [base + "-charging", "battery-100-charging", base, "battery-100", "battery"] : [base, "battery-100", "battery"]
 }
 
 function fmtMinutes(min) {

@@ -215,7 +215,7 @@ Item {
                             Layout.fillWidth: true
                             visible: app.be.hasBri
                             app: panel.app; slim: true; plainIcon: true; showText: false
-                            iconNames: ["display-brightness", "brightness-high", "video-display-brightness"]
+                            iconNames: ["brightness-high", "brightness-high-symbolic", "video-display-brightness", "display-brightness"]
                             enabledSlider: app.be.hasBri
                             value: app.be.brightness
                             onPressedChanged: app.be.draggingBri = pressed
@@ -250,7 +250,7 @@ Item {
                         Layout.preferredWidth: 50; Layout.fillHeight: true
                         visible: app.cfg.showSliders && app.be.hasBri
                         app: panel.app
-                        iconNames: ["display-brightness", "brightness-high", "video-display-brightness"]
+                        iconNames: ["brightness-high", "brightness-high-symbolic", "video-display-brightness", "display-brightness"]
                         enabledSlider: app.be.hasBri
                         value: app.be.brightness
                         onPressedChanged: app.be.draggingBri = pressed
@@ -280,7 +280,7 @@ Item {
                         Layout.fillWidth: true
                         visible: app.cfg.showSliders && app.be.hasBri
                         app: panel.app
-                        iconNames: ["display-brightness", "brightness-high", "video-display-brightness"]
+                        iconNames: ["brightness-high", "brightness-high-symbolic", "video-display-brightness", "display-brightness"]
                         enabledSlider: app.be.hasBri
                         value: app.be.brightness
                         onPressedChanged: app.be.draggingBri = pressed

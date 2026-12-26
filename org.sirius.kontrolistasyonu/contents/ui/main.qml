@@ -27,6 +27,7 @@ PlasmoidItem {
     property real closedAt: 0
     readonly property int panelLocation: Plasmoid.location
     property Item compactItem: null
+    property Item popupAnchorItem: null
     property bool powerOpen: false
     property int confirmIdx: -1
     property bool editMode: false
@@ -59,7 +60,7 @@ PlasmoidItem {
     Updater {
         id: updaterObj
         repo: root.cfg.updateRepo || "SIRIUS-B1T3/kglasscontrol"
-        currentVersion: (Plasmoid && Plasmoid.metaData && Plasmoid.metaData.version) ? Plasmoid.metaData.version : "3.13"
+        currentVersion: (Plasmoid && Plasmoid.metaData && Plasmoid.metaData.version) ? Plasmoid.metaData.version : "3.15"
         configStore: cfgStore
     }
     Timer {
@@ -99,6 +100,7 @@ PlasmoidItem {
         if (useStd) { if (expanded !== popupOpen) expanded = popupOpen }
         else if (ownDialog) {
             if (popupOpen) {
+                updateAnchor()
                 applyDialogProps()
                 try { ownDialog.hideOnWindowDeactivate = false } catch (e) {}
                 ownDialog.visible = true
@@ -275,10 +277,18 @@ PlasmoidItem {
         acceptedButtons: Qt.LeftButton | Qt.MiddleButton
         Layout.minimumWidth: row.implicitWidth + 12
         Layout.preferredWidth: row.implicitWidth + 12
-        Component.onCompleted: root.compactItem = compact
+        Component.onCompleted: { root.compactItem = compact; root.popupAnchorItem = popupAnchor }
         onClicked: mouse => { if (mouse.button === Qt.MiddleButton) root.be.toggleMute(); else if (root.popupOpen) root.popupOpen = false
             else if (Date.now() - root.closedAt > 300) root.popupOpen = true }
         onWheel: wheel => root.volTimerSet(Math.max(0, Math.min(1, root.be.volume + (wheel.angleDelta.y > 0 ? 0.05 : -0.05))))
+
+        // Wayland + X11 akıllı konum çıpası (PlasmaCore.Dialog.visualParent bunu okur)
+        Item {
+            id: popupAnchor
+            x: 0; y: 0
+            width: compact.width
+            height: compact.height
+        }
 
         RowLayout {
             id: row
@@ -315,27 +325,102 @@ PlasmoidItem {
     Component { id: stdPopup; PopupContent { app: root } }
     Component { id: contentComp; PopupContent { app: root } }
 
+    function updateAnchor() {
+        if (!compactItem || !popupAnchorItem) return
+        try {
+            var pt = compactItem.mapToGlobal(0, 0)
+            var w = (ownDialog && ownDialog.width > 0) ? ownDialog.width : cfg.popupWidth
+            var scrX = Screen.virtualX
+            var scrY = Screen.virtualY
+            var scrW = Screen.width
+            var scrH = Screen.height
+            var pad = 10
+            var gap = Math.max(0, cfg.popupGap || 0)
+            var loc = panelLocation
+
+            var btnCenterX = pt.x + compactItem.width / 2
+            var targetLeftX = btnCenterX - w / 2
+            var targetAnchorY = 0
+
+            if (cfg.popupAlign === 0) {
+                // Akıllı Otomatik: ekranın hangi tarafında açıldığına bakıp taşmadan hizala
+                if (loc === PlasmaCore.Types.LeftEdge || loc === PlasmaCore.Types.RightEdge) {
+                    targetLeftX = btnCenterX - w / 2
+                } else if (btnCenterX > scrX + scrW * 0.65) {
+                    targetLeftX = pt.x + compactItem.width - w
+                } else if (btnCenterX < scrX + scrW * 0.35) {
+                    targetLeftX = pt.x
+                } else {
+                    targetLeftX = btnCenterX - w / 2
+                }
+            } else if (cfg.popupAlign === 1) {
+                // Butonun sol kenarı = 0 noktası
+                targetLeftX = pt.x
+            } else if (cfg.popupAlign === 2) {
+                // Butonu ortala
+                targetLeftX = btnCenterX - w / 2
+            } else if (cfg.popupAlign === 3) {
+                // Butonun sağ kenarına hizala
+                targetLeftX = pt.x + compactItem.width - w
+            } else if (cfg.popupAlign === 4) {
+                // Sabit ekran konumu (0..2 üst satır, 3..5 alt satır; 0/3 sol, 1/4 orta, 2/5 sağ)
+                var col = cfg.popupCorner % 3
+                if (col === 0) targetLeftX = scrX + pad
+                else if (col === 1) targetLeftX = scrX + (scrW - w) / 2
+                else targetLeftX = scrX + scrW - w - pad
+            }
+
+            targetLeftX += (cfg.popupOffsetX || 0)
+            var clampedX = Math.max(scrX + pad, Math.min(scrX + scrW - w - pad, targetLeftX))
+
+            // Dikey boşluk: alttaki panelde yukarı, üstteki panelde aşağı it
+            if (cfg.popupAlign === 4) {
+                var isTop = cfg.popupCorner < 3
+                if (isTop) {
+                    targetAnchorY = (scrY + pad + gap) - pt.y
+                } else {
+                    var bottomEdgeY = (loc === PlasmaCore.Types.BottomEdge) ? (pt.y - gap) : (scrY + scrH - pad - gap)
+                    targetAnchorY = bottomEdgeY - pt.y
+                }
+            } else {
+                if (loc === PlasmaCore.Types.BottomEdge) targetAnchorY = -gap
+                else if (loc === PlasmaCore.Types.TopEdge) targetAnchorY = gap
+                else targetAnchorY = 0
+            }
+
+            // KWin Dialog, visualParent merkezine göre yatay ortalar → merkezi istenen hedefe kaydır
+            if (loc === PlasmaCore.Types.LeftEdge && cfg.popupAlign !== 4) {
+                popupAnchorItem.x = gap
+                popupAnchorItem.y = 0
+            } else if (loc === PlasmaCore.Types.RightEdge && cfg.popupAlign !== 4) {
+                popupAnchorItem.x = -gap
+                popupAnchorItem.y = 0
+            } else {
+                var desiredCenterX = clampedX + w / 2
+                popupAnchorItem.x = Math.round(desiredCenterX - pt.x - compactItem.width / 2)
+                popupAnchorItem.y = Math.round(targetAnchorY)
+            }
+            popupAnchorItem.width = compactItem.width
+            popupAnchorItem.height = compactItem.height
+        } catch (e) {}
+    }
+
     function applyDialogProps() {
         if (!ownDialog) return
-        try { ownDialog.visualParent = compactItem } catch (e) {}
-        try { ownDialog.location = panelLocation } catch (e) {}
+        try { ownDialog.visualParent = popupAnchorItem || compactItem } catch (e) {}
+        var effLoc = panelLocation
+        if (cfg.popupAlign === 4) {
+            effLoc = (cfg.popupCorner < 3) ? PlasmaCore.Types.TopEdge : PlasmaCore.Types.BottomEdge
+        }
+        try { ownDialog.location = effLoc } catch (e) {}
+        try { ownDialog.margin = 0 } catch (e) {}
         // 0 = çerçevesiz (kendi kartımız/camımız), 1 = Plasma temasının çerçevesi
         try { ownDialog.backgroundHints = cfg.backgroundStyle === 0 ? 1 : 0 } catch (e) {}
     }
     function positionDialog() {
         if (!ownDialog || !compactItem) return
-        try {
-            var pt = compactItem.mapToGlobal(0, 0)
-            var w = ownDialog.width > 0 ? ownDialog.width : cfg.popupWidth
-            var tx = pt.x
-            if (cfg.popupAlign === 0) tx = pt.x + (compactItem.width - w) / 2
-            else if (cfg.popupAlign === 1) tx = pt.x
-            else if (cfg.popupAlign === 2) tx = pt.x + compactItem.width - w
-            tx += cfg.popupOffsetX
-            var minX = Screen.virtualX + 8
-            var maxX = Screen.virtualX + Screen.width - w - 8
-            ownDialog.x = Math.round(Math.max(minX, Math.min(maxX, tx)))
-        } catch (e) {}
+        updateAnchor()
+        applyDialogProps()
     }
     function ensureDialog() {
         if (ownDialog || dialogFailed || cfg.popupMode !== 1) return

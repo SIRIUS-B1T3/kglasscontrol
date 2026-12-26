@@ -13,6 +13,8 @@ KCM.SimpleKCM {
     property alias cfg_showStats: statsCheck.checked
     property string cfg_hiddenTiles
     property string cfg_extraTiles
+    property string cfg_tileOrder
+    property string cfg_tileOrderDefault
     property alias cfg_panelCustomIcon: panelIconField.text
     property alias cfg_panelWifi: pWifi.checked
     property alias cfg_panelBt: pBt.checked
@@ -69,7 +71,13 @@ KCM.SimpleKCM {
             checked: page.csv(page.cfg_extraTiles).indexOf("airplane") >= 0
             onToggled: page.setExtra("airplane", checked)
         }
-        QQC2.Label { opacity: 0.65; text: "Kendi karolarını 'Özel Komutlar' sekmesinden ekleyebilirsin." }
+        QQC2.Label { opacity: 0.65; text: "Karoların yerini değiştirmek için açılır pencerede herhangi bir karoya basılı tutup sürükleyebilirsin." }
+        ActionButton {
+            text: "Karo sırasını varsayılana sıfırla"
+            iconNames: ["edit-undo", "view-refresh"]
+            enabled: page.cfg_tileOrder !== ""
+            onClicked: page.cfg_tileOrder = ""
+        }
 
         Item { Kirigami.FormData.isSection: true; Kirigami.FormData.label: "Panel içeriği" }
         QQC2.CheckBox { id: mediaCheck; Kirigami.FormData.label: "Bölümler:"; text: "Medya kartı" }

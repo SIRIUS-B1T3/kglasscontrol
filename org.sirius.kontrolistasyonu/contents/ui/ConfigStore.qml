@@ -13,7 +13,8 @@ Item {
 
     readonly property var keys: [
         "darkScheme", "lightScheme", "pollMs", "layout", "tileShape", "columns",
-        "cardRadius", "cardOpacity", "glass", "popupMode", "popupAlign", "popupOffsetX",
+        "cardRadius", "cardOpacity", "glass", "popupMode", "popupAlign", "popupCorner",
+        "popupOffsetX", "popupGap",
         "backgroundStyle", "glassTint", "glassBlur", "panelOpacity", "popupWidth",
         "animations", "animSpeed", "clickMode", "showMedia", "showSliders", "showStats",
         "showHint", "hiddenTiles", "tileOrder", "customTiles", "extraTiles",
