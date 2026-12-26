@@ -11,12 +11,10 @@ Eksik bir araç sadece ilgili özelliği devre dışı bırakır.
 
 ## Kurulum
 
-**Tek komutla kurulum (önerilen):**
+**Tek komutla en son sürümü kur (önerilen):**
 ```bash
-bash -c 'T=$(mktemp -d); trap "rm -rf $T" EXIT; curl -fsSL https://github.com/SIRIUS-B1T3/kglasscontrol/archive/refs/heads/feat/auto-update-and-ui-polish.tar.gz | tar -xz -C "$T" && bash "$T"/kglasscontrol-*/install.sh'
+curl -fsSL https://github.com/SIRIUS-B1T3/kglasscontrol/releases/latest/download/install.sh | bash
 ```
-
-*(Repo içinde `main` dalı açıldığında `feat/auto-update-and-ui-polish` yerine `main` kullanılabilir.)*
 
 **Yerel klasörden kurulum:** `bash install.sh` (eski sürümü kaldırıp temiz kurar, plasmashell yeniden başlar)
 
