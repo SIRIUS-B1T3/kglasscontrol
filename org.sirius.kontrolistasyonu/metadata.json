@@ -1,0 +1,15 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Authors": [{ "Name": "SIRIUS", "Email": "" }],
+        "Category": "System Information",
+        "Description": "Wi-Fi, Bluetooth, parlaklık, ses, medya ve güç kontrolleri tek yerde. Windows 11 hızlı ayarlarından esinlenen özgün bir kontrol istasyonu.",
+        "Icon": "preferences-system",
+        "Id": "org.sirius.kontrolistasyonu",
+        "License": "GPL-3.0+",
+        "Name": "Kontrol İstasyonu",
+        "Version": "3.9",
+        "Website": ""
+    },
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kcfg xmlns="http://www.kde.org/standards/kcfg/1.0"
+      xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:schemaLocation="http://www.kde.org/standards/kcfg/1.0 http://www.kde.org/standards/kcfg/1.0/kcfg.xsd">
+  <kcfgfile name=""/>
+  <group name="General">
+    <entry name="darkScheme" type="String"><default>BreezeDark</default></entry>
+    <entry name="lightScheme" type="String"><default>BreezeLight</default></entry>
+    <entry name="pollMs" type="Int"><default>1500</default></entry>
+    <entry name="layout" type="Int"><default>0</default></entry>
+    <entry name="tileShape" type="Int"><default>4</default></entry>
+    <entry name="columns" type="Int"><default>3</default></entry>
+    <entry name="cardRadius" type="Int"><default>22</default></entry>
+    <entry name="cardOpacity" type="Int"><default>8</default></entry>
+    <entry name="glass" type="Bool"><default>true</default></entry>
+    <entry name="popupMode" type="Int"><default>1</default></entry>
+    <entry name="backgroundStyle" type="Int"><default>2</default></entry>
+    <entry name="glassTint" type="Int"><default>58</default></entry>
+    <entry name="glassBlur" type="Int"><default>100</default></entry>
+    <entry name="panelOpacity" type="Int"><default>92</default></entry>
+    <entry name="popupWidth" type="Int"><default>380</default></entry>
+    <entry name="animations" type="Bool"><default>true</default></entry>
+    <entry name="animSpeed" type="Int"><default>100</default></entry>
+    <entry name="clickMode" type="Int"><default>0</default></entry>
+    <entry name="showMedia" type="Bool"><default>true</default></entry>
+    <entry name="showSliders" type="Bool"><default>true</default></entry>
+    <entry name="showStats" type="Bool"><default>true</default></entry>
+    <entry name="showHint" type="Bool"><default>true</default></entry>
+    <entry name="hiddenTiles" type="String"><default>caffeine,profile,shot</default></entry>
+    <entry name="customTiles" type="String"><default>[]</default></entry>
+    <entry name="extraTiles" type="String"><default></default></entry>
+    <entry name="raiseMaxVolume" type="Bool"><default>false</default></entry>
+    <entry name="panelCustomIcon" type="String"><default></default></entry>
+    <entry name="panelWifi" type="Bool"><default>true</default></entry>
+    <entry name="panelBt" type="Bool"><default>false</default></entry>
+    <entry name="panelVolume" type="Bool"><default>true</default></entry>
+    <entry name="panelBattery" type="Bool"><default>true</default></entry>
+    <entry name="panelBatteryText" type="Bool"><default>false</default></entry>
+    <entry name="updateRepo" type="String"><default>SIRIUS-B1T3/kglasscontrol</default></entry>
+    <entry name="autoCheckUpdates" type="Bool"><default>true</default></entry>
+    <entry name="autoInstallUpdates" type="Bool"><default>false</default></entry>
+    <entry name="dismissedVersion" type="String"><default></default></entry>
+  </group>
+</kcfg>

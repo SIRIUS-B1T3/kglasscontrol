@@ -1,0 +1,225 @@
+import QtQuick
+import org.kde.plasma.plasma5support as P5Support
+
+// GitHub Releases üzerinden sürüm denetimi, otomatik güncelleme ve eski sürüme geri dönüş yöneticisi
+Item {
+    id: up
+    visible: false
+
+    property string repo: "SIRIUS-B1T3/kglasscontrol"
+    property string currentVersion: "3.9"
+    property bool checking: false
+    property bool installing: false
+    property string statusText: ""
+    property string errorText: ""
+    property var releases: []
+    property var localBackups: []
+    property var latestRelease: null
+    property bool updateAvailable: false
+    property bool _autoInstallPending: false
+
+    function shq(s) { return "'" + String(s || "").replace(/'/g, "'\\''") + "'" }
+
+    // Semver karşılaştırma: a > b → 1, a < b → -1, eşit → 0
+    function compareVersions(a, b) {
+        function parse(v) {
+            var clean = String(v || "").trim().replace(/^[vV]/, "")
+            var parts = clean.split("-")
+            var nums = parts[0].split(".").map(function (x) { var n = parseInt(x, 10); return isNaN(n) ? 0 : n })
+            return { nums: nums, pre: parts.length > 1 ? parts[1] : "" }
+        }
+        var pa = parse(a), pb = parse(b)
+        var len = Math.max(pa.nums.length, pb.nums.length)
+        for (var i = 0; i < len; i++) {
+            var na = i < pa.nums.length ? pa.nums[i] : 0
+            var nb = i < pb.nums.length ? pb.nums[i] : 0
+            if (na !== nb) return na > nb ? 1 : -1
+        }
+        if (pa.pre === "" && pb.pre !== "") return 1
+        if (pa.pre !== "" && pb.pre === "") return -1
+        return pa.pre === pb.pre ? 0 : (pa.pre > pb.pre ? 1 : -1)
+    }
+
+    property var callbacks: ({})
+    P5Support.DataSource {
+        id: exec
+        engine: "executable"
+        connectedSources: []
+        onNewData: (sourceName, data) => {
+            exec.disconnectSource(sourceName)
+            var cb = up.callbacks[sourceName]
+            if (cb) {
+                delete up.callbacks[sourceName]
+                cb(data["stdout"] || "", data["stderr"] || "", data["exit code"] || 0)
+            }
+        }
+    }
+    function run(cmd, cb) {
+        if (cb) callbacks[cmd] = cb
+        exec.connectSource(cmd)
+    }
+
+    function refreshBackups() {
+        var cmd = "B=\"$HOME/.local/share/kglasscontrol/backups\"; if [ -d \"$B\" ]; then ls -1 \"$B\" 2>/dev/null | sort -Vr; fi"
+        run(cmd, function (out) {
+            var arr = []
+            var lines = out.trim().split("\n")
+            for (var i = 0; i < lines.length; i++) {
+                var v = lines[i].trim()
+                if (v !== "") arr.push({ version: v })
+            }
+            localBackups = arr
+        })
+    }
+
+    function checkUpdates(autoInstall) {
+        if (checking || installing) return
+        var cleanRepo = String(repo || "").trim().replace(/^https?:\/\/github\.com\//, "").replace(/\/+$/, "")
+        if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(cleanRepo)) {
+            errorText = "Geçersiz GitHub deposu: " + repo
+            return
+        }
+        checking = true
+        errorText = ""
+        statusText = "GitHub sürümleri denetleniyor…"
+        _autoInstallPending = !!autoInstall
+
+        var cmd = "curl -fsSL --connect-timeout 8 --max-time 15 -H 'Accept: application/vnd.github+json' "
+                + shq("https://api.github.com/repos/" + cleanRepo + "/releases?per_page=20")
+        run(cmd, function (out, err, code) {
+            checking = false
+            if (code !== 0 || !out.trim()) {
+                errorText = "Sürümler alınamadı (ağ hatası veya henüz release yayınlanmamış)."
+                statusText = ""
+                return
+            }
+            try {
+                var raw = JSON.parse(out)
+                if (!Array.isArray(raw)) {
+                    errorText = (raw && raw.message) ? raw.message : "Beklenmeyen API yanıtı."
+                    statusText = ""
+                    return
+                }
+                var list = []
+                for (var i = 0; i < raw.length; i++) {
+                    var r = raw[i]
+                    if (r.draft) continue
+                    var dl = r.tarball_url || ""
+                    var isZip = false
+                    if (Array.isArray(r.assets)) {
+                        for (var j = 0; j < r.assets.length; j++) {
+                            var a = r.assets[j]
+                            if (/\.(plasmoid|zip)$/i.test(a.name || "")) {
+                                dl = a.browser_download_url
+                                isZip = true
+                                break
+                            }
+                        }
+                    }
+                    var tag = r.tag_name || ""
+                    var ver = tag.replace(/^[vV]/, "")
+                    list.push({
+                        tag: tag,
+                        version: ver,
+                        name: r.name || tag,
+                        body: (r.body || "").trim(),
+                        publishedAt: (r.published_at || "").slice(0, 10),
+                        downloadUrl: dl,
+                        isZip: isZip,
+                        prerelease: !!r.prerelease
+                    })
+                }
+                releases = list
+                var latest = null
+                for (var k = 0; k < list.length; k++) {
+                    if (!list[k].prerelease) { latest = list[k]; break }
+                }
+                if (!latest && list.length > 0) latest = list[0]
+                latestRelease = latest
+                updateAvailable = latest !== null && compareVersions(latest.version, currentVersion) > 0
+                if (list.length === 0) {
+                    statusText = "Bu depoda henüz yayınlanmış sürüm (release) yok."
+                } else if (updateAvailable) {
+                    statusText = "Yeni sürüm mevcut: " + latest.tag
+                    if (_autoInstallPending) {
+                        _autoInstallPending = false
+                        installRelease(latest)
+                    }
+                } else {
+                    statusText = "Güncelsiniz (v" + currentVersion + ")."
+                }
+            } catch (e) {
+                errorText = "Sürüm listesi çözümlenemedi."
+                statusText = ""
+            }
+        })
+    }
+
+    function installRelease(rel) {
+        if (!rel || !rel.downloadUrl || installing) return
+        installing = true
+        errorText = ""
+        statusText = rel.tag + " indiriliyor ve kuruluyor…"
+
+        var curVer = String(currentVersion || "backup").replace(/[^A-Za-z0-9._-]/g, "_")
+        var script = [
+            "set -e",
+            "CUR=\"$HOME/.local/share/plasma/plasmoids/org.sirius.kontrolistasyonu\"",
+            "BDIR=\"$HOME/.local/share/kglasscontrol/backups/" + curVer + "\"",
+            "if [ -d \"$CUR\" ] && [ ! -d \"$BDIR\" ]; then mkdir -p \"$BDIR\"; cp -a \"$CUR/.\" \"$BDIR/\"; fi",
+            "TMP=$(mktemp -d)",
+            "trap 'rm -rf \"$TMP\"' EXIT",
+            "ARCH=\"$TMP/pkg\"",
+            "curl -fsSL --connect-timeout 10 --max-time 60 -L " + shq(rel.downloadUrl) + " -o \"$ARCH\"",
+            rel.isZip ? "unzip -q \"$ARCH\" -d \"$TMP/src\"" : "mkdir -p \"$TMP/src\" && tar -xzf \"$ARCH\" -C \"$TMP/src\"",
+            "META=$(find \"$TMP/src\" -maxdepth 4 -name metadata.json -exec grep -l 'org.sirius.kontrolistasyonu' {} + | head -1)",
+            "if [ -z \"$META\" ]; then echo 'NO_META' >&2; exit 2; fi",
+            "PKG=$(dirname \"$META\")",
+            "kpackagetool6 -t Plasma/Applet -u \"$PKG\" >/dev/null 2>&1 || { kpackagetool6 -t Plasma/Applet -r org.sirius.kontrolistasyonu >/dev/null 2>&1 || true; rm -rf \"$CUR\"; kpackagetool6 -t Plasma/Applet -i \"$PKG\"; }",
+            "echo 'UPDATE_OK'",
+            "(sleep 1 && (systemctl --user restart plasma-plasmashell >/dev/null 2>&1 || { kquitapp6 plasmashell >/dev/null 2>&1; sleep 1; kstart plasmashell >/dev/null 2>&1 & })) &"
+        ].join("\n")
+
+        run("bash -c " + shq(script), function (out, err, code) {
+            installing = false
+            refreshBackups()
+            if (code === 0 && out.indexOf("UPDATE_OK") >= 0) {
+                statusText = rel.tag + " kuruldu! Plasma yenileniyor…"
+                updateAvailable = false
+            } else {
+                errorText = "Kurulum başarısız: " + (err.trim() || ("hata kodu " + code))
+                statusText = ""
+            }
+        })
+    }
+
+    function restoreBackup(ver) {
+        if (!ver || installing) return
+        installing = true
+        errorText = ""
+        statusText = "v" + ver + " yedeği geri yükleniyor…"
+
+        var safeVer = String(ver).replace(/[^A-Za-z0-9._-]/g, "_")
+        var script = [
+            "set -e",
+            "SRC=\"$HOME/.local/share/kglasscontrol/backups/" + safeVer + "\"",
+            "CUR=\"$HOME/.local/share/plasma/plasmoids/org.sirius.kontrolistasyonu\"",
+            "if [ ! -f \"$SRC/metadata.json\" ]; then echo 'NO_BACKUP' >&2; exit 2; fi",
+            "kpackagetool6 -t Plasma/Applet -u \"$SRC\" >/dev/null 2>&1 || { kpackagetool6 -t Plasma/Applet -r org.sirius.kontrolistasyonu >/dev/null 2>&1 || true; rm -rf \"$CUR\"; kpackagetool6 -t Plasma/Applet -i \"$SRC\"; }",
+            "echo 'RESTORE_OK'",
+            "(sleep 1 && (systemctl --user restart plasma-plasmashell >/dev/null 2>&1 || { kquitapp6 plasmashell >/dev/null 2>&1; sleep 1; kstart plasmashell >/dev/null 2>&1 & })) &"
+        ].join("\n")
+
+        run("bash -c " + shq(script), function (out, err, code) {
+            installing = false
+            if (code === 0 && out.indexOf("RESTORE_OK") >= 0) {
+                statusText = "v" + ver + " geri yüklendi! Plasma yenileniyor…"
+            } else {
+                errorText = "Geri yükleme başarısız: " + (err.trim() || ("hata kodu " + code))
+                statusText = ""
+            }
+        })
+    }
+
+    Component.onCompleted: refreshBackups()
+}

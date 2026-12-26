@@ -1,0 +1,215 @@
+import QtQuick
+import QtQuick.Layouts
+import QtQuick.Controls as QQC2
+import org.kde.kirigami as Kirigami
+import org.kde.kcmutils as KCM
+import org.kde.plasma.plasmoid
+
+KCM.SimpleKCM {
+    id: page
+
+    property alias cfg_updateRepo: repoField.text
+    property alias cfg_autoCheckUpdates: autoCheckBox.checked
+    property alias cfg_autoInstallUpdates: autoInstallBox.checked
+    property string cfg_updateRepoDefault
+    property bool cfg_autoCheckUpdatesDefault
+    property bool cfg_autoInstallUpdatesDefault
+
+    Updater {
+        id: updater
+        repo: repoField.text || "SIRIUS-B1T3/kglasscontrol"
+        currentVersion: (Plasmoid && Plasmoid.metaData && Plasmoid.metaData.version) ? Plasmoid.metaData.version : "3.9"
+    }
+
+    Component.onCompleted: {
+        updater.refreshBackups()
+        updater.checkUpdates(false)
+    }
+
+    ColumnLayout {
+        spacing: Kirigami.Units.largeSpacing
+
+        // ── Mevcut Sürüm ve Denetim Kartı ──
+        Kirigami.AbstractCard {
+            Layout.fillWidth: true
+            Layout.maximumWidth: Kirigami.Units.gridUnit * 32
+            contentItem: ColumnLayout {
+                spacing: 10
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 10
+
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        spacing: 2
+                        QQC2.Label {
+                            text: "Yüklü Sürüm: v" + updater.currentVersion
+                            font.bold: true
+                            font.pointSize: Kirigami.Theme.defaultFont.pointSize + 1
+                        }
+                        QQC2.Label {
+                            visible: updater.statusText !== ""
+                            text: updater.statusText
+                            opacity: 0.78
+                            wrapMode: Text.WordWrap
+                            Layout.fillWidth: true
+                        }
+                        QQC2.Label {
+                            visible: updater.errorText !== ""
+                            text: updater.errorText
+                            color: Kirigami.Theme.negativeTextColor
+                            wrapMode: Text.WordWrap
+                            Layout.fillWidth: true
+                        }
+                    }
+
+                    ActionButton {
+                        text: updater.checking ? "Denetleniyor…" : "Güncellemeleri Denetle"
+                        iconNames: ["view-refresh", "system-software-update"]
+                        highlighted: true
+                        enabled: !updater.checking && !updater.installing
+                        onClicked: updater.checkUpdates(false)
+                    }
+                }
+            }
+        }
+
+        // ── Otomatik Güncelleme Ayarları ──
+        Kirigami.FormLayout {
+            Layout.fillWidth: true
+            Layout.maximumWidth: Kirigami.Units.gridUnit * 32
+
+            QQC2.CheckBox {
+                id: autoCheckBox
+                Kirigami.FormData.label: "Otomatik denetim:"
+                text: "Başlangıçta ve belirli aralıklarla yeni sürüm kontrol et"
+            }
+            QQC2.CheckBox {
+                id: autoInstallBox
+                Kirigami.FormData.label: "Otomatik kurulum:"
+                text: "Yeni sürüm bulunduğunda sormadan otomatik güncelle"
+                enabled: autoCheckBox.checked
+            }
+            GlassTextField {
+                id: repoField
+                Kirigami.FormData.label: "GitHub deposu:"
+                placeholderText: "SIRIUS-B1T3/kglasscontrol"
+                Layout.fillWidth: true
+            }
+        }
+
+        // ── GitHub Sürümleri (Yükselt / Eski Sürüme Dön) ──
+        QQC2.Label {
+            text: "GitHub Sürümleri (Sürüm Geçmişi ve Geri Dönüş)"
+            font.bold: true
+        }
+
+        QQC2.Label {
+            visible: !updater.checking && updater.releases.length === 0
+            text: "Listelenecek sürüm bulunamadı. GitHub deposunda yeni bir release yayınlandığında burada görünecek."
+            opacity: 0.7
+            wrapMode: Text.WordWrap
+            Layout.maximumWidth: Kirigami.Units.gridUnit * 32
+        }
+
+        Repeater {
+            model: updater.releases
+            delegate: Kirigami.AbstractCard {
+                id: relCard
+                required property var modelData
+                readonly property int cmp: updater.compareVersions(modelData.version, updater.currentVersion)
+                readonly property bool isCurrent: cmp === 0
+
+                Layout.fillWidth: true
+                Layout.maximumWidth: Kirigami.Units.gridUnit * 32
+
+                contentItem: RowLayout {
+                    spacing: 12
+
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        spacing: 3
+
+                        RowLayout {
+                            spacing: 8
+                            QQC2.Label {
+                                text: relCard.modelData.name + (relCard.modelData.name !== relCard.modelData.tag ? " (" + relCard.modelData.tag + ")" : "")
+                                font.bold: true
+                            }
+                            Rectangle {
+                                visible: relCard.isCurrent
+                                radius: height / 2
+                                color: Qt.alpha(Kirigami.Theme.positiveTextColor, 0.2)
+                                implicitWidth: curLbl.implicitWidth + 14
+                                implicitHeight: curLbl.implicitHeight + 4
+                                QQC2.Label {
+                                    id: curLbl
+                                    anchors.centerIn: parent
+                                    text: "Yüklü"
+                                    font.pixelSize: 11
+                                    color: Kirigami.Theme.positiveTextColor
+                                }
+                            }
+                            QQC2.Label {
+                                visible: relCard.modelData.publishedAt !== ""
+                                text: relCard.modelData.publishedAt
+                                opacity: 0.55
+                                font.pixelSize: 11
+                            }
+                        }
+
+                        QQC2.Label {
+                            visible: relCard.modelData.body !== ""
+                            text: relCard.modelData.body.split("\n").slice(0, 3).join("\n")
+                            opacity: 0.75
+                            font.pixelSize: 11
+                            wrapMode: Text.WordWrap
+                            Layout.fillWidth: true
+                        }
+                    }
+
+                    ActionButton {
+                        text: relCard.isCurrent ? "Yeniden Kur" : (relCard.cmp > 0 ? "Güncelle" : "Bu sürüme dön")
+                        highlighted: relCard.cmp > 0
+                        iconNames: relCard.cmp > 0 ? ["download", "system-software-update"] : ["edit-undo", "view-refresh"]
+                        enabled: !updater.installing
+                        onClicked: updater.installRelease(relCard.modelData)
+                    }
+                }
+            }
+        }
+
+        // ── Yerel Yedekler (Çevrimdışı Geri Alma) ──
+        QQC2.Label {
+            visible: updater.localBackups.length > 0
+            text: "Yerel Yedekler (Çevrimdışı Geri Alma)"
+            font.bold: true
+        }
+
+        Repeater {
+            model: updater.localBackups
+            delegate: Kirigami.AbstractCard {
+                id: bakCard
+                required property var modelData
+                Layout.fillWidth: true
+                Layout.maximumWidth: Kirigami.Units.gridUnit * 32
+
+                contentItem: RowLayout {
+                    spacing: 12
+                    QQC2.Label {
+                        text: "Yedek Sürüm: v" + bakCard.modelData.version
+                        font.bold: true
+                        Layout.fillWidth: true
+                    }
+                    ActionButton {
+                        text: "Geri Yükle"
+                        iconNames: ["edit-undo"]
+                        enabled: !updater.installing
+                        onClicked: updater.restoreBackup(bakCard.modelData.version)
+                    }
+                }
+            }
+        }
+    }
+}

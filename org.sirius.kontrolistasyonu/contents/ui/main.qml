@@ -1,0 +1,308 @@
+import QtQuick
+import QtQuick.Layouts
+import QtQuick.Controls as QQC2
+import org.kde.plasma.plasmoid
+import org.kde.plasma.core as PlasmaCore
+import org.kde.kirigami as Kirigami
+import "parsers.js" as P
+
+PlasmoidItem {
+    id: root
+
+    // ───────── Yapılandırma → görünüm özellikleri ─────────
+    readonly property var cfg: Plasmoid.configuration
+    readonly property real speed: cfg.animations ? cfg.animSpeed / 100 : 0
+    readonly property int cardRadius: cfg.cardRadius
+    readonly property bool glass: cfg.glass
+    readonly property color cardColor: Qt.alpha(Kirigami.Theme.textColor, cfg.cardOpacity / 100)
+    readonly property bool darkTheme: (0.299 * Kirigami.Theme.backgroundColor.r
+                                     + 0.587 * Kirigami.Theme.backgroundColor.g
+                                     + 0.114 * Kirigami.Theme.backgroundColor.b) < 0.5
+    readonly property var be: beObj
+    readonly property var updater: updaterObj
+    readonly property var customList: { try { var a = JSON.parse(cfg.customTiles); return Array.isArray(a) ? a : [] } catch (e) { return [] } }
+    property string page: ""
+    property string shownPage: ""
+    property bool popupOpen: false
+    property real closedAt: 0
+    readonly property int panelLocation: Plasmoid.location
+    property Item compactItem: null
+    property bool powerOpen: false
+    property int confirmIdx: -1
+    function dur(ms) { return Math.round(ms * speed) }
+
+    Plasmoid.icon: "preferences-system"
+    // stil 0 = tema çerçevesi (KWin blur'ü), 1/2 = çerçevesiz özel kart / cam
+    Plasmoid.backgroundHints: cfg.backgroundStyle === 0 ? 1 : 0
+    toolTipMainText: "Kontrol İstasyonu"
+    toolTipSubText: (be.wifiOn ? (be.wifiSsid || (be.ethOn ? "Ethernet" : "Wi-Fi")) : "Wi-Fi kapalı")
+                    + (be.batPct >= 0 ? "  ·  Pil %" + be.batPct : "")
+
+    Backend {
+        id: beObj
+        popupOpen: root.popupOpen
+        page: root.page
+        pollMs: root.cfg.pollMs
+        darkScheme: root.cfg.darkScheme
+        lightScheme: root.cfg.lightScheme
+        darkTheme: root.darkTheme
+        customTiles: root.customList
+    }
+
+    Updater {
+        id: updaterObj
+        repo: root.cfg.updateRepo || "SIRIUS-B1T3/kglasscontrol"
+        currentVersion: (Plasmoid && Plasmoid.metaData && Plasmoid.metaData.version) ? Plasmoid.metaData.version : "3.9"
+    }
+    Timer {
+        id: startupUpdateTimer
+        interval: 15000
+        running: root.cfg.autoCheckUpdates
+        repeat: false
+        onTriggered: updaterObj.checkUpdates(root.cfg.autoInstallUpdates)
+    }
+    Timer {
+        id: periodicUpdateTimer
+        interval: 6 * 60 * 60 * 1000
+        running: root.cfg.autoCheckUpdates
+        repeat: true
+        onTriggered: updaterObj.checkUpdates(root.cfg.autoInstallUpdates)
+    }
+
+    onPageChanged: if (page !== "") shownPage = page
+    onPopupOpenChanged: {
+        try { Plasmoid.status = popupOpen ? PlasmaCore.Types.RequiresAttentionStatus : PlasmaCore.Types.ActiveStatus } catch (e) {}
+        if (!popupOpen) { page = ""; powerOpen = false; confirmIdx = -1 }
+        if (popupOpen && !useStd && !ownDialog) ensureDialog()      // kendi pencere: ilk açılışta tembel oluştur
+        if (useStd) { if (expanded !== popupOpen) expanded = popupOpen }
+        else if (ownDialog) {
+            if (popupOpen) {
+                applyDialogProps()
+                try { ownDialog.hideOnWindowDeactivate = false } catch (e) {}
+                ownDialog.visible = true
+                try { ownDialog.requestActivate() } catch (e) {}
+                armDeactivate.restart()
+            } else {
+                armDeactivate.stop()
+                ownDialog.visible = false
+            }
+        }
+    }
+    onExpandedChanged: if (useStd) popupOpen = expanded
+    function openPage(p) { page = p }
+    function restartConfirmTimer() { confirmReset.restart() }
+    function openConfigure() {
+        try { var a = Plasmoid.internalAction("configure"); if (a) { popupOpen = false; a.trigger() } } catch (e) {}
+    }
+    function closeAndOpenKcm(k) { popupOpen = false; be.openKcm(k) }
+
+    // kaydırıcı komutlarını seyrelt
+    property real pendingBri: 0
+    property real pendingVol: 0
+    function briTimerSet(v) { be.brightness = v; pendingBri = v; if (!briTimer.running) briTimer.start() }
+    function volTimerSet(v) { be.volume = v; be.muted = false; pendingVol = v; if (!volTimer.running) volTimer.start() }
+    Timer { id: briTimer; interval: 70; onTriggered: root.be.setBrightness(root.pendingBri) }
+    Timer { id: volTimer; interval: 70; onTriggered: root.be.setVolume(root.pendingVol) }
+    Timer { id: confirmReset; interval: 3000; onTriggered: root.confirmIdx = -1 }
+
+    // ───────── Karo tanımları ─────────
+    readonly property var allTiles: ["wifi", "bt", "dnd", "night", "dark", "eco", "kdeconnect", "airplane", "caffeine", "profile", "shot"]
+    readonly property var visibleTiles: {
+        var hidden = cfg.hiddenTiles.split(","), extra = cfg.extraTiles.split(",")
+        var list = allTiles.filter(function (id) {
+            if (id === "airplane") return extra.indexOf("airplane") >= 0 && (be.hasWifi || be.hasBt)
+            if (hidden.indexOf(id) >= 0) return false
+            if (id === "wifi" && !be.hasWifi && !be.ethOn) return false
+            if (id === "bt" && !be.hasBt) return false
+            if (id === "dnd" && !be.hasDnd) return false
+            if (id === "night" && !be.hasNight) return false
+            if (id === "dark" && !be.hasThemeSwitch) return false
+            if (id === "caffeine" && !be.hasCaffeine) return false
+            if (id === "shot" && !be.hasShot) return false
+            if ((id === "profile" || id === "eco") && be.profile === "") return false
+            if (id === "kdeconnect" && !be.kdcPresent) return false
+            return true
+        })
+        for (var i = 0; i < customList.length; i++) list.push("c" + i)
+        return list
+    }
+
+    function tileInfo(id) {
+        if (/^c[0-9]+$/.test(id)) {
+            var ci = parseInt(id.substring(1)), ct = customList[ci] || {}
+            return { label: ct.name || "Özel", icons: [ct.icon, "system-run", "utilities-terminal"], page: "", kcm: "", chevron: false,
+                     sub: "", active: !!be.customActive[ci] }
+        }
+        switch (id) {
+        case "kdeconnect": {
+            var ready = be.kdcDevices.filter(function (d) { return d.paired && d.reachable })
+            var d0 = ready.length > 0 ? ready[0] : null
+            return { label: "KDE Connect", icons: ["kdeconnect", "smartphone", "phone"], page: "kdeconnect", kcm: "kcm_kdeconnect", chevron: false,
+                     sub: d0 ? d0.name + (d0.charge >= 0 ? " · %" + d0.charge : "") : (be.kdcDevices.length > 0 ? "Bağlı değil" : "Cihaz yok"),
+                     active: ready.length > 0 }
+        }
+        case "airplane":
+            return { label: "Uçak Modu", icons: ["flightmode-on", "network-flightmode-on", "airplane-mode"], page: "", kcm: "", chevron: false,
+                     sub: be.airplaneOn ? "Açık" : "Kapalı", active: be.airplaneOn }
+        case "wifi": {
+            var conn = be.wifiOn && be.wifiSsid !== ""
+            return { label: "Wi-Fi", icons: P.wifiIcons(be.wifiOn, conn, be.wifiSignal, be.ethOn), page: "wifi", kcm: "", chevron: true,
+                     sub: be.wifiOn ? (be.wifiSsid || (be.ethOn ? "Ethernet" : "Bağlı değil")) : (be.ethOn ? "Ethernet" : "Kapalı"),
+                     active: be.wifiOn }
+        }
+        case "bt":
+            return { label: "Bluetooth", icons: be.btOn ? ["bluetooth-active", "preferences-system-bluetooth-active", "bluetooth"] : ["bluetooth-disabled", "preferences-system-bluetooth-inactive", "bluetooth-inactive", "bluetooth"],
+                     page: "bt", kcm: "", chevron: true, sub: be.btOn ? (be.btDevice || "Açık") : "Kapalı", active: be.btOn }
+        case "dnd":
+            return { label: "Rahatsız Etme", icons: be.dndOn ? ["notifications-disabled", "notification-disabled"] : ["notifications", "preferences-desktop-notification", "notification-active"],
+                     page: "", kcm: "kcm_notifications", sub: be.dndOn ? "Açık" : "Kapalı", active: be.dndOn }
+        case "night":
+            return { label: "Gece Işığı", icons: be.nightOn ? ["redshift-status-on", "night-light", "weather-clear-night"] : ["redshift-status-off", "night-light-symbolic", "weather-clear-night"],
+                     page: "display", kcm: "", sub: be.nightOn ? "Açık" : "Kapalı", active: be.nightOn }
+        case "dark":
+            return { label: "Koyu Tema", icons: ["weather-clear-night", "preferences-desktop-theme-global", "preferences-desktop-color"],
+                     page: "display", kcm: "", sub: darkTheme ? "Açık" : "Kapalı", active: darkTheme }
+        case "eco":
+            return { label: "Güç Tasarrufu", icons: ["battery-profile-powersave", "preferences-system-power-management", "battery-low"],
+                     page: "power", kcm: "", sub: be.profile === "power-saver" ? "Açık" : "Kapalı", active: be.profile === "power-saver" }
+        case "caffeine":
+            return { label: "Kafein", icons: ["system-suspend-inhibited", "preferences-desktop-screensaver", "media-playback-start"],
+                     page: "", kcm: "", sub: be.caffeineOn ? "Uyku engelli" : "Kapalı", active: be.caffeineOn }
+        case "profile":
+            return { label: "Güç Modu", icons: ["battery-profile-" + (be.profile === "power-saver" ? "powersave" : be.profile || "balanced"), "preferences-system-power-management", "speedometer"],
+                     page: "power", kcm: "",
+                     sub: be.profile === "power-saver" ? "Tasarruf" : be.profile === "performance" ? "Performans" : "Dengeli",
+                     active: be.profile === "performance" || be.profile === "power-saver" }
+        default:
+            return { label: "Ekran Al", icons: ["spectacle", "camera-photo", "applets-screenshooter"], page: "", kcm: "", chevron: false, sub: "", active: false }
+        }
+    }
+    function tileToggle(id) {
+        if (/^c[0-9]+$/.test(id)) {
+            var i = parseInt(id.substring(1)), wasActive = !!be.customActive[i]
+            be.customPress(i)
+            if (!wasActive) popupOpen = false
+            return
+        }
+        switch (id) {
+        case "kdeconnect": openPage("kdeconnect"); break
+        case "airplane": be.toggleAirplane(); break
+        case "wifi": be.toggleWifi(); break
+        case "bt": be.toggleBt(); break
+        case "dnd": be.toggleDnd(); break
+        case "night": be.toggleNight(); break
+        case "dark": be.toggleTheme(); break
+        case "caffeine": be.toggleCaffeine(); break
+        case "profile": be.cycleProfile(); break
+        case "eco": be.setProfile(be.profile === "power-saver" ? "balanced" : "power-saver"); break
+        case "shot": popupOpen = false; be.screenshot(); break
+        }
+    }
+    function tileOpen(id) {
+        var i = tileInfo(id)
+        if (i.page) openPage(i.page)
+        else if (i.kcm) closeAndOpenKcm(i.kcm)
+    }
+    function tileClick(id) {
+        var i = tileInfo(id)
+        if (cfg.clickMode === 1 && (i.page || i.kcm)) tileOpen(id); else tileToggle(id)
+    }
+    function tileAlt(id) {
+        if (cfg.clickMode === 1) tileToggle(id); else tileOpen(id)
+    }
+
+    function greeting() {
+        var h = be.now.getHours()
+        return h < 6 ? "İyi geceler" : h < 12 ? "Günaydın" : h < 18 ? "İyi günler" : h < 23 ? "İyi akşamlar" : "İyi geceler"
+    }
+    function displayName() {
+        var n = be.fullName || be.userName
+        return n ? n.split(" ")[0] : ""
+    }
+
+    // ───────── Panel simgesi ─────────
+    compactRepresentation: MouseArea {
+        id: compact
+        hoverEnabled: true
+        acceptedButtons: Qt.LeftButton | Qt.MiddleButton
+        Layout.minimumWidth: row.implicitWidth + 12
+        Layout.preferredWidth: row.implicitWidth + 12
+        Component.onCompleted: root.compactItem = compact
+        onClicked: mouse => { if (mouse.button === Qt.MiddleButton) root.be.toggleMute(); else if (root.popupOpen) root.popupOpen = false
+            else if (Date.now() - root.closedAt > 300) root.popupOpen = true }
+        onWheel: wheel => root.volTimerSet(Math.max(0, Math.min(1, root.be.volume + (wheel.angleDelta.y > 0 ? 0.05 : -0.05))))
+
+        Rectangle {
+            anchors.fill: parent
+            anchors.margins: 1
+            radius: 8
+            color: Qt.alpha(Kirigami.Theme.textColor, compact.containsMouse || root.popupOpen ? 0.12 : 0)
+            Behavior on color { ColorAnimation { duration: root.dur(120) } }
+        }
+        RowLayout {
+            id: row
+            anchors.centerIn: parent
+            spacing: 6
+            readonly property int isz: Math.max(12, Math.min(compact.height - 6, 18))
+            SysIcon { visible: root.cfg.panelCustomIcon !== ""; Layout.preferredWidth: row.isz; Layout.preferredHeight: row.isz; names: [root.cfg.panelCustomIcon] }
+            SysIcon { visible: root.cfg.panelCustomIcon === "" && root.cfg.panelWifi; Layout.preferredWidth: row.isz; Layout.preferredHeight: row.isz; names: P.wifiIcons(root.be.wifiOn, root.be.wifiSsid !== "", root.be.wifiSignal, root.be.ethOn) }
+            SysIcon { visible: root.cfg.panelCustomIcon === "" && root.cfg.panelBt; Layout.preferredWidth: row.isz; Layout.preferredHeight: row.isz; names: root.be.btOn ? ["bluetooth-active", "bluetooth"] : ["bluetooth-disabled", "bluetooth"] }
+            SysIcon { visible: root.cfg.panelCustomIcon === "" && root.cfg.panelVolume; Layout.preferredWidth: row.isz; Layout.preferredHeight: row.isz; names: P.volIcons(root.be.volume, root.be.muted) }
+            SysIcon { visible: root.cfg.panelCustomIcon === "" && root.cfg.panelBattery && root.be.batPct >= 0; Layout.preferredWidth: row.isz; Layout.preferredHeight: row.isz; names: P.batIcons(root.be.batPct, root.be.charging) }
+            QQC2.Label {
+                visible: root.cfg.panelCustomIcon === "" && root.cfg.panelBattery && root.cfg.panelBatteryText && root.be.batPct >= 0
+                text: root.be.batPct + "%"
+                font.pixelSize: 11
+                color: Kirigami.Theme.textColor
+            }
+        }
+    }
+
+    // ───────── Açılan panel ─────────
+
+    // ───────── Popup: standart Plasma popup'ı (mod 0) veya kendi çerçevesiz penceremiz (mod 1) ─────────
+
+    // ───────── Popup: kendi çerçevesiz penceremiz; oluşturulamazsa Plasma'nın standart popup'ı ─────────
+    property var ownDialog: null
+    property var ownContent: null      // güçlü referans: çöp toplayıcı içeriği silmesin
+    property bool dialogFailed: false
+    readonly property bool useStd: cfg.popupMode === 0 || dialogFailed
+
+    fullRepresentation: stdPopup
+    Component { id: stdPopup; PopupContent { app: root } }
+    Component { id: contentComp; PopupContent { app: root } }
+
+    function applyDialogProps() {
+        if (!ownDialog) return
+        try { ownDialog.visualParent = compactItem } catch (e) {}
+        try { ownDialog.location = panelLocation } catch (e) {}
+        // 0 = çerçevesiz (kendi kartımız/camımız), 1 = Plasma temasının çerçevesi
+        try { ownDialog.backgroundHints = cfg.backgroundStyle === 0 ? 1 : 0 } catch (e) {}
+    }
+    function ensureDialog() {
+        if (ownDialog || dialogFailed || cfg.popupMode !== 1) return
+        try {
+            var d = Qt.createQmlObject(
+                "import QtQuick\nimport org.kde.plasma.core as PlasmaCore\n" +
+                "PlasmaCore.Dialog { type: PlasmaCore.Dialog.AppletPopup; flags: Qt.WindowStaysOnTopHint; hideOnWindowDeactivate: false }",
+                root, "kisDialog")
+            var content = contentComp.createObject(root, { "app": root })
+            ownContent = content
+            d.mainItem = content
+            d.visibleChanged.connect(function () {
+                if (!d.visible) {
+                    root.closedAt = Date.now()
+                    if (root.popupOpen && !root.useStd) root.popupOpen = false
+                }
+            })
+            ownDialog = d
+            applyDialogProps()
+        } catch (e) {
+            console.warn("Kontrol Istasyonu: kendi penceresi olusturulamadi, standart popup kullaniliyor:", e)
+            dialogFailed = true
+        }
+    }
+    Timer { id: armDeactivate; interval: 500; onTriggered: { if (root.ownDialog && root.popupOpen) { try { root.ownDialog.hideOnWindowDeactivate = true } catch (e) {} } } }
+    Connections { target: root.cfg; function onBackgroundStyleChanged() { root.applyDialogProps() } }
+    onCompactItemChanged: applyDialogProps()
+}
