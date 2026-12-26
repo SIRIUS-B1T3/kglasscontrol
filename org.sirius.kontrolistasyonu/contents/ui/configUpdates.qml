@@ -18,7 +18,7 @@ KCM.SimpleKCM {
     Updater {
         id: updater
         repo: repoField.text || "SIRIUS-B1T3/kglasscontrol"
-        currentVersion: (Plasmoid && Plasmoid.metaData && Plasmoid.metaData.version) ? Plasmoid.metaData.version : "3.9"
+        currentVersion: (Plasmoid && Plasmoid.metaData && Plasmoid.metaData.version) ? Plasmoid.metaData.version : "3.13"
     }
 
     Component.onCompleted: {
@@ -65,12 +65,27 @@ KCM.SimpleKCM {
                     }
 
                     ActionButton {
+                        visible: updater.needsRestart
+                        text: "Plasma'yı Yenile"
+                        iconNames: ["system-reboot", "view-refresh"]
+                        onClicked: updater.restartPlasma()
+                    }
+
+                    ActionButton {
                         text: updater.checking ? "Denetleniyor…" : "Güncellemeleri Denetle"
                         iconNames: ["view-refresh", "system-software-update"]
                         highlighted: true
                         enabled: !updater.checking && !updater.installing
                         onClicked: updater.checkUpdates(false)
                     }
+                }
+
+                QQC2.Label {
+                    text: "Ayarlar küresel olarak ~/.config/kglasscontrol/config.json dosyasında saklanır (güncellemelerde sıfırlanmaz)."
+                    opacity: 0.65
+                    font.pixelSize: 11
+                    wrapMode: Text.WordWrap
+                    Layout.fillWidth: true
                 }
             }
         }

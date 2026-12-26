@@ -48,42 +48,38 @@ KCM.SimpleKCM {
         Repeater {
             model: lm
             delegate: Kirigami.AbstractCard {
+                id: customCard
                 required property int index
-                required property string name
-                required property string icon
-                required property string cmd
-                required property int second
-                required property string cmd2
-                required property string check
+                required property var model
                 Layout.fillWidth: true
                 Layout.maximumWidth: Kirigami.Units.gridUnit * 30
                 contentItem: Kirigami.FormLayout {
-                    GlassTextField { Kirigami.FormData.label: "Ad:"; text: name; onTextEdited: { lm.setProperty(index, "name", text); page.save() } }
-                    GlassTextField { Kirigami.FormData.label: "İkon adı:"; text: icon; placeholderText: "ör. com.visualstudio.code, utilities-terminal"; onTextEdited: { lm.setProperty(index, "icon", text); page.save() } }
-                    GlassTextField { Kirigami.FormData.label: "Komut:"; text: cmd; placeholderText: "ör. code"; onTextEdited: { lm.setProperty(index, "cmd", text); page.save() } }
+                    GlassTextField { Kirigami.FormData.label: "Ad:"; text: customCard.model.name; onTextEdited: { lm.setProperty(customCard.index, "name", text); page.save() } }
+                    GlassTextField { Kirigami.FormData.label: "İkon adı:"; text: customCard.model.icon; placeholderText: "ör. com.visualstudio.code, utilities-terminal"; onTextEdited: { lm.setProperty(customCard.index, "icon", text); page.save() } }
+                    GlassTextField { Kirigami.FormData.label: "Komut:"; text: customCard.model.cmd; placeholderText: "ör. code"; onTextEdited: { lm.setProperty(customCard.index, "cmd", text); page.save() } }
                     QQC2.ComboBox {
                         Kirigami.FormData.label: "Tekrar basılınca:"
                         model: ["Aynı komutu tekrar çalıştır", "İkinci komutu çalıştır", "Süreci kapat (desen)", "Hiçbir şey yapma (sadece durumu sıfırla)"]
-                        currentIndex: second
-                        onActivated: { lm.setProperty(index, "second", currentIndex); page.save() }
+                        currentIndex: customCard.model.second
+                        onActivated: { lm.setProperty(customCard.index, "second", currentIndex); page.save() }
                     }
                     GlassTextField {
-                        Kirigami.FormData.label: second === 2 ? "Kapatılacak süreç deseni:" : "İkinci komut:"
-                        enabled: second === 1 || second === 2
-                        text: cmd2
-                        placeholderText: second === 2 ? "ör. code (boşsa komut adı kullanılır)" : "ör. powerprofilesctl set balanced"
-                        onTextEdited: { lm.setProperty(index, "cmd2", text); page.save() }
+                        Kirigami.FormData.label: customCard.model.second === 2 ? "Kapatılacak süreç deseni:" : "İkinci komut:"
+                        enabled: customCard.model.second === 1 || customCard.model.second === 2
+                        text: customCard.model.cmd2
+                        placeholderText: customCard.model.second === 2 ? "ör. code (boşsa komut adı kullanılır)" : "ör. powerprofilesctl set balanced"
+                        onTextEdited: { lm.setProperty(customCard.index, "cmd2", text); page.save() }
                     }
                     GlassTextField {
                         Kirigami.FormData.label: "Durum denetimi (isteğe bağlı):"
-                        text: check
+                        text: customCard.model.check
                         placeholderText: "0 dönerse karo aktif görünür, ör. pgrep -x code"
-                        onTextEdited: { lm.setProperty(index, "check", text); page.save() }
+                        onTextEdited: { lm.setProperty(customCard.index, "check", text); page.save() }
                     }
                     ActionButton {
                         text: "Bu karoyu sil"
                         iconNames: ["edit-delete"]
-                        onClicked: { lm.remove(index); page.save() }
+                        onClicked: { lm.remove(customCard.index); page.save() }
                     }
                 }
             }

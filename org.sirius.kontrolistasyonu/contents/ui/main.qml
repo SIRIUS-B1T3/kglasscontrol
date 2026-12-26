@@ -51,30 +51,50 @@ PlasmoidItem {
         customTiles: root.customList
     }
 
+    ConfigStore {
+        id: cfgStore
+        cfg: root.cfg
+    }
+
     Updater {
         id: updaterObj
         repo: root.cfg.updateRepo || "SIRIUS-B1T3/kglasscontrol"
-        currentVersion: (Plasmoid && Plasmoid.metaData && Plasmoid.metaData.version) ? Plasmoid.metaData.version : "3.9"
+        currentVersion: (Plasmoid && Plasmoid.metaData && Plasmoid.metaData.version) ? Plasmoid.metaData.version : "3.13"
+        configStore: cfgStore
     }
     Timer {
         id: startupUpdateTimer
-        interval: 15000
-        running: root.cfg.autoCheckUpdates
+        interval: 5000
+        running: root.cfg.autoCheckUpdates && cfgStore.loaded
         repeat: false
         onTriggered: updaterObj.checkUpdates(root.cfg.autoInstallUpdates)
     }
     Timer {
         id: periodicUpdateTimer
-        interval: 6 * 60 * 60 * 1000
-        running: root.cfg.autoCheckUpdates
+        interval: 2 * 60 * 60 * 1000
+        running: root.cfg.autoCheckUpdates && cfgStore.loaded
         repeat: true
         onTriggered: updaterObj.checkUpdates(root.cfg.autoInstallUpdates)
+    }
+    Connections {
+        target: root.cfg
+        function onAutoInstallUpdatesChanged() {
+            if (root.cfg.autoInstallUpdates && cfgStore.loaded)
+                updaterObj.checkUpdates(true)
+        }
+        function onAutoCheckUpdatesChanged() {
+            if (root.cfg.autoCheckUpdates && cfgStore.loaded)
+                updaterObj.checkUpdates(root.cfg.autoInstallUpdates)
+        }
     }
 
     onPageChanged: if (page !== "") shownPage = page
     onPopupOpenChanged: {
         try { Plasmoid.status = popupOpen ? PlasmaCore.Types.RequiresAttentionStatus : PlasmaCore.Types.ActiveStatus } catch (e) {}
-        if (!popupOpen) { page = ""; powerOpen = false; confirmIdx = -1; editMode = false; dragFromIdx = -1 }
+        if (!popupOpen) { page = ""; powerOpen = false; confirmIdx = -1; editMode = false; dragFromIdx = -1; cfgStore.saveNow() }
+        else if (cfg.autoCheckUpdates && cfgStore.loaded && (updaterObj.lastCheckAt === 0 || Date.now() - updaterObj.lastCheckAt > 30 * 60 * 1000)) {
+            updaterObj.checkUpdates(cfg.autoInstallUpdates)
+        }
         if (popupOpen && !useStd && !ownDialog) ensureDialog()      // kendi pencere: ilk açılışta tembel oluştur
         if (useStd) { if (expanded !== popupOpen) expanded = popupOpen }
         else if (ownDialog) {

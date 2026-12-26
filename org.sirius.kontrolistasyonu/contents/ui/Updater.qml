@@ -7,9 +7,12 @@ Item {
     visible: false
 
     property string repo: "SIRIUS-B1T3/kglasscontrol"
-    property string currentVersion: "3.9"
+    property string currentVersion: "3.13"
+    property var configStore: null
     property bool checking: false
     property bool installing: false
+    property bool needsRestart: false
+    property real lastCheckAt: 0
     property string statusText: ""
     property string errorText: ""
     property var releases: []
@@ -59,6 +62,15 @@ Item {
         exec.connectSource(cmd)
     }
 
+    function refreshVersion(doneCb) {
+        var cmd = "grep -o '\"Version\"[[:space:]]*:[[:space:]]*\"[^\"]*\"' \"$HOME/.local/share/plasma/plasmoids/org.sirius.kontrolistasyonu/metadata.json\" 2>/dev/null | head -1 | cut -d'\"' -f4"
+        run(cmd, function (out) {
+            var v = (out || "").trim()
+            if (v !== "") currentVersion = v
+            if (doneCb) doneCb(currentVersion)
+        })
+    }
+
     function refreshBackups() {
         var cmd = "B=\"$HOME/.local/share/kglasscontrol/backups\"; if [ -d \"$B\" ]; then ls -1 \"$B\" 2>/dev/null | sort -Vr; fi"
         run(cmd, function (out) {
@@ -72,6 +84,25 @@ Item {
         })
     }
 
+    function restartPlasma() {
+        var helper = [
+            "#!/usr/bin/env bash",
+            "sleep 0.6",
+            "if systemctl --user is-active --quiet plasma-plasmashell 2>/dev/null; then",
+            "  systemctl --user restart plasma-plasmashell",
+            "else",
+            "  kquitapp6 plasmashell >/dev/null 2>&1 || killall plasmashell >/dev/null 2>&1 || true",
+            "  sleep 1",
+            "  nohup plasmashell --no-respawn >/dev/null 2>&1 </dev/null &",
+            "fi",
+            "rm -f \"$0\""
+        ].join("\n") + "\n"
+        var launch = "printf '%s' " + shq(helper) + " > /tmp/kglasscontrol-restart.sh && chmod +x /tmp/kglasscontrol-restart.sh && "
+                   + "(systemd-run --user --no-block --collect /usr/bin/bash /tmp/kglasscontrol-restart.sh </dev/null >/dev/null 2>&1 || "
+                   + "setsid -f /usr/bin/bash /tmp/kglasscontrol-restart.sh </dev/null >/dev/null 2>&1)"
+        run(launch)
+    }
+
     function checkUpdates(autoInstall) {
         if (checking || installing) return
         var cleanRepo = String(repo || "").trim().replace(/^https?:\/\/github\.com\//, "").replace(/\/+$/, "")
@@ -83,81 +114,86 @@ Item {
         errorText = ""
         statusText = "GitHub sürümleri denetleniyor…"
         _autoInstallPending = !!autoInstall
+        lastCheckAt = Date.now()
 
-        var cmd = "curl -fsSL --connect-timeout 8 --max-time 15 -H 'Accept: application/vnd.github+json' "
-                + shq("https://api.github.com/repos/" + cleanRepo + "/releases?per_page=20")
-        run(cmd, function (out, err, code) {
-            checking = false
-            if (code !== 0 || !out.trim()) {
-                errorText = "Sürümler alınamadı (ağ hatası veya henüz release yayınlanmamış)."
-                statusText = ""
-                return
-            }
-            try {
-                var raw = JSON.parse(out)
-                if (!Array.isArray(raw)) {
-                    errorText = (raw && raw.message) ? raw.message : "Beklenmeyen API yanıtı."
+        refreshVersion(function () {
+            var cmd = "curl -fsSL --connect-timeout 8 --max-time 15 -H 'Accept: application/vnd.github+json' "
+                    + shq("https://api.github.com/repos/" + cleanRepo + "/releases?per_page=20")
+            run(cmd, function (out, err, code) {
+                checking = false
+                if (code !== 0 || !out.trim()) {
+                    errorText = "Sürümler alınamadı (ağ hatası veya henüz release yayınlanmamış)."
                     statusText = ""
                     return
                 }
-                var list = []
-                for (var i = 0; i < raw.length; i++) {
-                    var r = raw[i]
-                    if (r.draft) continue
-                    var dl = r.tarball_url || ""
-                    var isZip = false
-                    if (Array.isArray(r.assets)) {
-                        for (var j = 0; j < r.assets.length; j++) {
-                            var a = r.assets[j]
-                            if (/\.(plasmoid|zip)$/i.test(a.name || "")) {
-                                dl = a.browser_download_url
-                                isZip = true
-                                break
+                try {
+                    var raw = JSON.parse(out)
+                    if (!Array.isArray(raw)) {
+                        errorText = (raw && raw.message) ? raw.message : "Beklenmeyen API yanıtı."
+                        statusText = ""
+                        return
+                    }
+                    var list = []
+                    for (var i = 0; i < raw.length; i++) {
+                        var r = raw[i]
+                        if (r.draft) continue
+                        var dl = r.tarball_url || ""
+                        var isZip = false
+                        if (Array.isArray(r.assets)) {
+                            for (var j = 0; j < r.assets.length; j++) {
+                                var a = r.assets[j]
+                                if (/\.(plasmoid|zip)$/i.test(a.name || "")) {
+                                    dl = a.browser_download_url
+                                    isZip = true
+                                    break
+                                }
                             }
                         }
+                        var tag = r.tag_name || ""
+                        var ver = tag.replace(/^[vV]/, "")
+                        list.push({
+                            tag: tag,
+                            version: ver,
+                            name: r.name || tag,
+                            body: (r.body || "").trim(),
+                            publishedAt: (r.published_at || "").slice(0, 10),
+                            downloadUrl: dl,
+                            isZip: isZip,
+                            prerelease: !!r.prerelease
+                        })
                     }
-                    var tag = r.tag_name || ""
-                    var ver = tag.replace(/^[vV]/, "")
-                    list.push({
-                        tag: tag,
-                        version: ver,
-                        name: r.name || tag,
-                        body: (r.body || "").trim(),
-                        publishedAt: (r.published_at || "").slice(0, 10),
-                        downloadUrl: dl,
-                        isZip: isZip,
-                        prerelease: !!r.prerelease
-                    })
-                }
-                releases = list
-                var latest = null
-                for (var k = 0; k < list.length; k++) {
-                    if (!list[k].prerelease) { latest = list[k]; break }
-                }
-                if (!latest && list.length > 0) latest = list[0]
-                latestRelease = latest
-                updateAvailable = latest !== null && compareVersions(latest.version, currentVersion) > 0
-                if (list.length === 0) {
-                    statusText = "Bu depoda henüz yayınlanmış sürüm (release) yok."
-                } else if (updateAvailable) {
-                    statusText = "Yeni sürüm mevcut: " + latest.tag
-                    if (_autoInstallPending) {
-                        _autoInstallPending = false
-                        installRelease(latest)
+                    releases = list
+                    var latest = null
+                    for (var k = 0; k < list.length; k++) {
+                        if (!list[k].prerelease) { latest = list[k]; break }
                     }
-                } else {
-                    statusText = "Güncelsiniz (v" + currentVersion + ")."
+                    if (!latest && list.length > 0) latest = list[0]
+                    latestRelease = latest
+                    updateAvailable = latest !== null && compareVersions(latest.version, currentVersion) > 0
+                    if (list.length === 0) {
+                        statusText = "Bu depoda henüz yayınlanmış sürüm (release) yok."
+                    } else if (updateAvailable) {
+                        statusText = "Yeni sürüm mevcut: " + latest.tag
+                        if (_autoInstallPending) {
+                            _autoInstallPending = false
+                            installRelease(latest)
+                        }
+                    } else {
+                        statusText = "Güncelsiniz (v" + currentVersion + ")."
+                    }
+                } catch (e) {
+                    errorText = "Sürüm listesi çözümlenemedi."
+                    statusText = ""
                 }
-            } catch (e) {
-                errorText = "Sürüm listesi çözümlenemedi."
-                statusText = ""
-            }
+            })
         })
     }
 
     function installRelease(rel) {
         if (!rel || !rel.downloadUrl || installing) return
+        if (configStore && configStore.saveNow) configStore.saveNow()
         installing = true
+        needsRestart = false
         errorText = ""
         statusText = rel.tag + " indiriliyor ve kuruluyor…"
 
@@ -171,13 +207,12 @@ Item {
             "trap 'rm -rf \"$TMP\"' EXIT",
             "ARCH=\"$TMP/pkg\"",
             "curl -fsSL --connect-timeout 10 --max-time 60 -L " + shq(rel.downloadUrl) + " -o \"$ARCH\"",
-            rel.isZip ? "unzip -q \"$ARCH\" -d \"$TMP/src\"" : "mkdir -p \"$TMP/src\" && tar -xzf \"$ARCH\" -C \"$TMP/src\"",
+            rel.isZip ? "mkdir -p \"$TMP/src\" && unzip -q \"$ARCH\" -d \"$TMP/src\"" : "mkdir -p \"$TMP/src\" && tar -xzf \"$ARCH\" -C \"$TMP/src\"",
             "META=$(find \"$TMP/src\" -maxdepth 4 -name metadata.json -exec grep -l 'org.sirius.kontrolistasyonu' {} + | head -1)",
             "if [ -z \"$META\" ]; then echo 'NO_META' >&2; exit 2; fi",
             "PKG=$(dirname \"$META\")",
             "kpackagetool6 -t Plasma/Applet -u \"$PKG\" >/dev/null 2>&1 || { kpackagetool6 -t Plasma/Applet -r org.sirius.kontrolistasyonu >/dev/null 2>&1 || true; rm -rf \"$CUR\"; kpackagetool6 -t Plasma/Applet -i \"$PKG\"; }",
-            "echo 'UPDATE_OK'",
-            "if command -v systemd-run >/dev/null 2>&1; then systemd-run --user --no-block /bin/sh -c 'sleep 1; systemctl --user restart plasma-plasmashell || (kquitapp6 plasmashell; sleep 1; nohup plasmashell >/dev/null 2>&1 &)' </dev/null >/dev/null 2>&1; else setsid -f /bin/sh -c 'sleep 1; kquitapp6 plasmashell; sleep 1; nohup plasmashell >/dev/null 2>&1 &' </dev/null >/dev/null 2>&1; fi"
+            "echo 'UPDATE_OK'"
         ].join("\n")
 
         run("bash -c " + shq(script), function (out, err, code) {
@@ -185,8 +220,10 @@ Item {
             refreshBackups()
             if (code === 0 && out.indexOf("UPDATE_OK") >= 0) {
                 currentVersion = rel.version
-                statusText = rel.tag + " kuruldu! Plasma yenileniyor…"
+                statusText = rel.tag + " kuruldu! Plasma yeniden başlatılıyor…"
                 updateAvailable = false
+                needsRestart = true
+                restartPlasma()
             } else {
                 errorText = "Kurulum başarısız: " + (err.trim() || ("hata kodu " + code))
                 statusText = ""
@@ -196,7 +233,9 @@ Item {
 
     function restoreBackup(ver) {
         if (!ver || installing) return
+        if (configStore && configStore.saveNow) configStore.saveNow()
         installing = true
+        needsRestart = false
         errorText = ""
         statusText = "v" + ver + " yedeği geri yükleniyor…"
 
@@ -207,15 +246,16 @@ Item {
             "CUR=\"$HOME/.local/share/plasma/plasmoids/org.sirius.kontrolistasyonu\"",
             "if [ ! -f \"$SRC/metadata.json\" ]; then echo 'NO_BACKUP' >&2; exit 2; fi",
             "kpackagetool6 -t Plasma/Applet -u \"$SRC\" >/dev/null 2>&1 || { kpackagetool6 -t Plasma/Applet -r org.sirius.kontrolistasyonu >/dev/null 2>&1 || true; rm -rf \"$CUR\"; kpackagetool6 -t Plasma/Applet -i \"$SRC\"; }",
-            "echo 'RESTORE_OK'",
-            "if command -v systemd-run >/dev/null 2>&1; then systemd-run --user --no-block /bin/sh -c 'sleep 1; systemctl --user restart plasma-plasmashell || (kquitapp6 plasmashell; sleep 1; nohup plasmashell >/dev/null 2>&1 &)' </dev/null >/dev/null 2>&1; else setsid -f /bin/sh -c 'sleep 1; kquitapp6 plasmashell; sleep 1; nohup plasmashell >/dev/null 2>&1 &' </dev/null >/dev/null 2>&1; fi"
+            "echo 'RESTORE_OK'"
         ].join("\n")
 
         run("bash -c " + shq(script), function (out, err, code) {
             installing = false
             if (code === 0 && out.indexOf("RESTORE_OK") >= 0) {
                 currentVersion = ver
-                statusText = "v" + ver + " geri yüklendi! Plasma yenileniyor…"
+                statusText = "v" + ver + " geri yüklendi! Plasma yeniden başlatılıyor…"
+                needsRestart = true
+                restartPlasma()
             } else {
                 errorText = "Geri yükleme başarısız: " + (err.trim() || ("hata kodu " + code))
                 statusText = ""
@@ -223,5 +263,8 @@ Item {
         })
     }
 
-    Component.onCompleted: refreshBackups()
+    Component.onCompleted: {
+        refreshVersion()
+        refreshBackups()
+    }
 }
