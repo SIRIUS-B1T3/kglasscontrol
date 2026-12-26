@@ -187,7 +187,7 @@ PlasmoidItem {
                      active: ready.length > 0 }
         }
         case "airplane":
-            return { label: "Uçak Modu", icons: ["flightmode-on", "network-flightmode-on", "airplane-mode"], page: "", kcm: "", chevron: false,
+            return { label: "Uçak Modu", icons: ["flightmode-on", "network-flightmode-on", "airplane-mode", "flightmode-on-symbolic"], page: "", kcm: "", chevron: false,
                      sub: be.airplaneOn ? "Açık" : "Kapalı", active: be.airplaneOn }
         case "wifi": {
             var conn = be.wifiOn && be.wifiSsid !== ""
@@ -196,25 +196,28 @@ PlasmoidItem {
                      active: be.wifiOn }
         }
         case "bt":
-            return { label: "Bluetooth", icons: be.btOn ? ["bluetooth-active", "preferences-system-bluetooth-active", "bluetooth"] : ["bluetooth-disabled", "preferences-system-bluetooth-inactive", "bluetooth-inactive", "bluetooth"],
+            return { label: "Bluetooth",
+                     icons: be.btOn
+                            ? ["network-bluetooth-activated", "network-bluetooth-activated-symbolic", "preferences-system-bluetooth", "bluetooth-active", "bluetooth"]
+                            : ["network-bluetooth-inactive-symbolic", "network-bluetooth", "preferences-system-bluetooth-inactive-symbolic", "preferences-system-bluetooth", "bluetooth-disabled", "bluetooth"],
                      page: "bt", kcm: "", chevron: true, sub: be.btOn ? (be.btDevice || "Açık") : "Kapalı", active: be.btOn }
         case "dnd":
-            return { label: "Rahatsız Etme", icons: be.dndOn ? ["notifications-disabled", "notification-disabled"] : ["notifications", "preferences-desktop-notification", "notification-active"],
+            return { label: "Rahatsız Etme", icons: be.dndOn ? ["notifications-disabled", "notification-disabled", "notification-disabled-symbolic"] : ["notifications", "notification-active", "preferences-desktop-notification"],
                      page: "", kcm: "kcm_notifications", sub: be.dndOn ? "Açık" : "Kapalı", active: be.dndOn }
         case "night":
-            return { label: "Gece Işığı", icons: be.nightOn ? ["redshift-status-on", "night-light", "weather-clear-night"] : ["redshift-status-off", "night-light-symbolic", "weather-clear-night"],
+            return { label: "Gece Işığı", icons: be.nightOn ? ["redshift-status-on", "redshift-status-on-symbolic", "weather-clear-night"] : ["redshift-status-off", "redshift-status-off-symbolic", "weather-clear-night"],
                      page: "display", kcm: "", sub: be.nightOn ? "Açık" : "Kapalı", active: be.nightOn }
         case "dark":
             return { label: "Koyu Tema", icons: ["weather-clear-night", "preferences-desktop-theme-global", "preferences-desktop-color"],
                      page: "display", kcm: "", sub: darkTheme ? "Açık" : "Kapalı", active: darkTheme }
         case "eco":
-            return { label: "Güç Tasarrufu", icons: ["battery-profile-powersave", "preferences-system-power-management", "battery-low"],
+            return { label: "Güç Tasarrufu", icons: ["battery-profile-powersave", "battery-020-profile-powersave", "preferences-system-power-management", "battery-low"],
                      page: "power", kcm: "", sub: be.profile === "power-saver" ? "Açık" : "Kapalı", active: be.profile === "power-saver" }
         case "caffeine":
             return { label: "Kafein", icons: ["system-suspend-inhibited", "preferences-desktop-screensaver", "media-playback-start"],
                      page: "", kcm: "", sub: be.caffeineOn ? "Uyku engelli" : "Kapalı", active: be.caffeineOn }
         case "profile":
-            return { label: "Güç Modu", icons: ["battery-profile-" + (be.profile === "power-saver" ? "powersave" : be.profile || "balanced"), "preferences-system-power-management", "speedometer"],
+            return { label: "Güç Modu", icons: ["battery-profile-" + (be.profile === "power-saver" ? "powersave" : be.profile || "balanced"), "speedometer", "preferences-system-power-management"],
                      page: "power", kcm: "",
                      sub: be.profile === "power-saver" ? "Tasarruf" : be.profile === "performance" ? "Performans" : "Dengeli",
                      active: be.profile === "performance" || be.profile === "power-saver" }
@@ -286,7 +289,7 @@ PlasmoidItem {
             readonly property int isz: Math.max(12, Math.min(compact.height - 6, 18))
             SysIcon { visible: root.cfg.panelCustomIcon !== ""; Layout.preferredWidth: row.isz; Layout.preferredHeight: row.isz; names: [root.cfg.panelCustomIcon] }
             SysIcon { visible: root.cfg.panelCustomIcon === "" && root.cfg.panelWifi; Layout.preferredWidth: row.isz; Layout.preferredHeight: row.isz; names: P.wifiIcons(root.be.wifiOn, root.be.wifiSsid !== "", root.be.wifiSignal, root.be.ethOn) }
-            SysIcon { visible: root.cfg.panelCustomIcon === "" && root.cfg.panelBt; Layout.preferredWidth: row.isz; Layout.preferredHeight: row.isz; names: root.be.btOn ? ["bluetooth-active", "bluetooth"] : ["bluetooth-disabled", "bluetooth"] }
+            SysIcon { visible: root.cfg.panelCustomIcon === "" && root.cfg.panelBt; Layout.preferredWidth: row.isz; Layout.preferredHeight: row.isz; names: root.be.btOn ? ["network-bluetooth-activated", "network-bluetooth-activated-symbolic", "preferences-system-bluetooth", "bluetooth-active", "bluetooth"] : ["network-bluetooth-inactive-symbolic", "network-bluetooth", "preferences-system-bluetooth", "bluetooth-disabled", "bluetooth"] }
             SysIcon { visible: root.cfg.panelCustomIcon === "" && root.cfg.panelVolume; Layout.preferredWidth: row.isz; Layout.preferredHeight: row.isz; names: P.volIcons(root.be.volume, root.be.muted) }
             SysIcon { visible: root.cfg.panelCustomIcon === "" && root.cfg.panelBattery && root.be.batPct >= 0; Layout.preferredWidth: row.isz; Layout.preferredHeight: row.isz; names: P.batIcons(root.be.batPct, root.be.charging) }
             QQC2.Label {
