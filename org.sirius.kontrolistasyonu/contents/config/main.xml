@@ -30,7 +30,7 @@
     <entry name="customTiles" type="String"><default>[]</default></entry>
     <entry name="extraTiles" type="String"><default></default></entry>
     <entry name="raiseMaxVolume" type="Bool"><default>false</default></entry>
-    <entry name="panelCustomIcon" type="String"><default></default></entry>
+    <entry name="panelCustomIcon" type="String"><default>configure</default></entry>
     <entry name="panelWifi" type="Bool"><default>true</default></entry>
     <entry name="panelBt" type="Bool"><default>false</default></entry>
     <entry name="panelVolume" type="Bool"><default>true</default></entry>
