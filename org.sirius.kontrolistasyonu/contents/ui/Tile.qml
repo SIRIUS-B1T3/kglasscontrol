@@ -17,6 +17,10 @@ Item {
     property int cardRadius: 24
     readonly property bool wide: shape === 3
     readonly property bool pill: shape === 4
+    readonly property bool editing: app ? app.editMode : false
+    readonly property bool isDragSource: editing && app && app.dragFromIdx === order
+    readonly property bool isDropTarget: editing && dropArea.containsDrag && !isDragSource
+    z: isDragSource ? 50 : 1
     signal clicked()
     signal altClicked()            // sağ tık / ok işareti
 
@@ -134,9 +138,12 @@ Item {
         anchors.fill: parent
         radius: height / 2
         color: tile.active ? Kirigami.Theme.highlightColor : tile.baseColor
-        border.width: app && app.glass ? 1 : 0
-        border.color: tile.active ? Qt.lighter(Kirigami.Theme.highlightColor, 1.25) : Qt.alpha(Kirigami.Theme.textColor, 0.1)
-        scale: mouse.pressed ? 0.95 : (mouse.containsMouse ? 1.025 : 1)
+        border.width: tile.isDropTarget ? 2 : (tile.editing ? 1.5 : (app && app.glass ? 1 : 0))
+        border.color: tile.isDropTarget ? Kirigami.Theme.highlightColor
+                    : tile.editing ? Qt.alpha(Kirigami.Theme.highlightColor, 0.55)
+                    : (tile.active ? Qt.lighter(Kirigami.Theme.highlightColor, 1.25) : Qt.alpha(Kirigami.Theme.textColor, 0.1))
+        opacity: tile.isDragSource ? 0.55 : 1.0
+        scale: tile.isDropTarget ? 1.04 : (mouse.pressed ? 0.95 : (mouse.containsMouse ? 1.025 : 1))
         Behavior on color { ColorAnimation { duration: app ? app.dur(200) : 0 } }
         Behavior on scale { NumberAnimation { duration: app ? app.dur(120) : 0; easing.type: Easing.OutBack } }
         Rectangle {
@@ -193,14 +200,63 @@ Item {
     QQC2.ToolTip.visible: tile.pill && mouse.containsMouse
     QQC2.ToolTip.delay: 600
 
+    DropArea {
+        id: dropArea
+        anchors.fill: parent
+        enabled: tile.editing
+        keys: ["kglass-tile"]
+        onDropped: drop => {
+            if (drop.source && drop.source !== tile && tile.app) {
+                tile.app.moveTile(drop.source.order, tile.order)
+            }
+        }
+    }
+
     MouseArea {
         id: mouse
         anchors.fill: parent
         hoverEnabled: true
-        cursorShape: Qt.PointingHandCursor
+        cursorShape: tile.editing ? (pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor) : Qt.PointingHandCursor
         acceptedButtons: Qt.LeftButton | Qt.RightButton
-        onClicked: m => (m.button === Qt.RightButton || (tile.pill && tile.hasPage && m.x > tile.width - 38)) ? tile.altClicked() : tile.clicked()
-        onPressAndHold: tile.altClicked()
+        drag.target: tile.editing ? dragGhost : undefined
+        onPressed: {
+            if (tile.editing && tile.app) {
+                tile.app.dragFromIdx = tile.order
+                dragGhost.x = 0
+                dragGhost.y = 0
+            }
+        }
+        onReleased: {
+            if (tile.editing && tile.app) {
+                dragGhost.Drag.drop()
+                tile.app.dragFromIdx = -1
+                dragGhost.x = 0
+                dragGhost.y = 0
+            }
+        }
+        onClicked: m => {
+            if (tile.editing) return
+            (m.button === Qt.RightButton || (tile.pill && tile.hasPage && m.x > tile.width - 38)) ? tile.altClicked() : tile.clicked()
+        }
+        onPressAndHold: {
+            if (tile.app && !tile.editing) {
+                tile.app.editMode = true
+                tile.app.dragFromIdx = tile.order
+            }
+        }
+    }
+
+    Item {
+        id: dragGhost
+        x: 0; y: 0
+        width: tile.width
+        height: tile.height
+        visible: false
+        Drag.active: tile.editing && mouse.drag.active
+        Drag.hotSpot.x: width / 2
+        Drag.hotSpot.y: height / 2
+        Drag.keys: ["kglass-tile"]
+        Drag.source: tile
     }
 
     // ── menü oku ──

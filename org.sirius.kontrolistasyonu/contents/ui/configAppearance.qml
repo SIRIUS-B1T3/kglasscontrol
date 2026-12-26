@@ -14,6 +14,10 @@ KCM.SimpleKCM {
     property alias cfg_backgroundStyle: bgBox.currentIndex
     property alias cfg_popupMode: popupBox.currentIndex
     property int cfg_popupModeDefault
+    property alias cfg_popupAlign: alignBox.currentIndex
+    property int cfg_popupAlignDefault
+    property alias cfg_popupOffsetX: offsetXSpin.value
+    property int cfg_popupOffsetXDefault
     property alias cfg_panelOpacity: panelOpSlider.value
     property alias cfg_glassTint: glassTintSlider.value
     property alias cfg_glassBlur: glassBlurSlider.value
@@ -57,12 +61,24 @@ KCM.SimpleKCM {
         QQC2.ComboBox {
             id: popupBox
             Kirigami.FormData.label: "Açılır pencere:"
-            model: ["Plasma'nın standart popup'ı (kararlı; tema çerçevesi görünür)", "Kendi penceresi (çerçevesiz, köşeler tamamen yuvarlak) — DENEYSEL"]
+            model: ["Plasma'nın standart popup'ı (tema çerçevesi görünür)", "Kendi penceresi (çerçevesiz, köşeler tamamen yuvarlak)"]
+        }
+        QQC2.ComboBox {
+            id: alignBox
+            Kirigami.FormData.label: "Açılış hizalaması:"
+            enabled: popupBox.currentIndex === 1
+            model: ["Ortala (buton merkezinde)", "Sola hizala (butonun sol kenarı = 0)", "Sağa hizala (butonun sağ kenarı)"]
+        }
+        QQC2.SpinBox {
+            id: offsetXSpin
+            Kirigami.FormData.label: "Yatay kaydırma (px):"
+            enabled: popupBox.currentIndex === 1
+            from: -400; to: 400; stepSize: 5
         }
         QQC2.ComboBox {
             id: bgBox
             Kirigami.FormData.label: "Panel arka planı:"
-            model: ["Plasma teması (KWin blur'ü, temaya bağlı)", "Özel kart (çerçevesiz, düz saydam)", "Cam (çerçevesiz, duvar kâğıdı bulanık) — önerilen"]
+            model: ["Plasma teması (KWin blur'ü, temaya bağlı)", "Saydam cam kart (çerçevesiz, alttaki pencere görünür) — önerilen", "Duvar kâğıdı camı (sadece masaüstü duvar kâğıdını bulanıklaştırır)"]
         }
         RowLayout {
             Kirigami.FormData.label: "Özel kart opaklığı:"

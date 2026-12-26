@@ -128,6 +128,44 @@ Item {
                     app: panel.app
                 }
 
+                // ── Düzenleme modu çubuğu (karoya basılı tutunca açılır) ──
+                Rectangle {
+                    Layout.fillWidth: true
+                    visible: app.editMode
+                    implicitHeight: editRow.implicitHeight + 12
+                    radius: height / 2
+                    color: Qt.alpha(Kirigami.Theme.highlightColor, 0.14)
+                    border.width: 1
+                    border.color: Qt.alpha(Kirigami.Theme.highlightColor, 0.35)
+                    RowLayout {
+                        id: editRow
+                        anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; leftMargin: 12; rightMargin: 6 }
+                        spacing: 6
+                        QQC2.Label {
+                            Layout.fillWidth: true
+                            text: "Karoları sürükleyip bırakın"
+                            font.pixelSize: 11
+                            font.weight: Font.DemiBold
+                            color: Kirigami.Theme.textColor
+                            elide: Text.ElideRight
+                        }
+                        ActionButton {
+                            text: "Sıfırla"
+                            flat: true
+                            implicitHeight: 26
+                            leftPadding: 8; rightPadding: 8
+                            onClicked: app.resetTileOrder()
+                        }
+                        ActionButton {
+                            text: "Bitti"
+                            highlighted: true
+                            implicitHeight: 26
+                            leftPadding: 12; rightPadding: 12
+                            onClicked: { app.editMode = false; app.dragFromIdx = -1 }
+                        }
+                    }
+                }
+
                 // ── Karolar ──
                 GridLayout {
                     Layout.fillWidth: true

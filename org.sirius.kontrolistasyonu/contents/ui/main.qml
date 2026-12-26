@@ -29,6 +29,8 @@ PlasmoidItem {
     property Item compactItem: null
     property bool powerOpen: false
     property int confirmIdx: -1
+    property bool editMode: false
+    property int dragFromIdx: -1
     function dur(ms) { return Math.round(ms * speed) }
 
     Plasmoid.icon: "preferences-system"
@@ -72,7 +74,7 @@ PlasmoidItem {
     onPageChanged: if (page !== "") shownPage = page
     onPopupOpenChanged: {
         try { Plasmoid.status = popupOpen ? PlasmaCore.Types.RequiresAttentionStatus : PlasmaCore.Types.ActiveStatus } catch (e) {}
-        if (!popupOpen) { page = ""; powerOpen = false; confirmIdx = -1 }
+        if (!popupOpen) { page = ""; powerOpen = false; confirmIdx = -1; editMode = false; dragFromIdx = -1 }
         if (popupOpen && !useStd && !ownDialog) ensureDialog()      // kendi pencere: ilk açılışta tembel oluştur
         if (useStd) { if (expanded !== popupOpen) expanded = popupOpen }
         else if (ownDialog) {
@@ -80,6 +82,7 @@ PlasmoidItem {
                 applyDialogProps()
                 try { ownDialog.hideOnWindowDeactivate = false } catch (e) {}
                 ownDialog.visible = true
+                Qt.callLater(positionDialog)
                 try { ownDialog.requestActivate() } catch (e) {}
                 armDeactivate.restart()
             } else {
@@ -124,7 +127,29 @@ PlasmoidItem {
             return true
         })
         for (var i = 0; i < customList.length; i++) list.push("c" + i)
+        var orderRaw = (cfg.tileOrder || "").trim()
+        if (orderRaw !== "") {
+            var ord = orderRaw.split(",").filter(function (x) { return x !== "" })
+            var sorted = []
+            for (var oi = 0; oi < ord.length; oi++) {
+                if (list.indexOf(ord[oi]) >= 0 && sorted.indexOf(ord[oi]) < 0) sorted.push(ord[oi])
+            }
+            for (var li = 0; li < list.length; li++) {
+                if (sorted.indexOf(list[li]) < 0) sorted.push(list[li])
+            }
+            return sorted
+        }
         return list
+    }
+    function moveTile(fromIdx, toIdx) {
+        var arr = visibleTiles.slice()
+        if (fromIdx < 0 || toIdx < 0 || fromIdx >= arr.length || toIdx >= arr.length || fromIdx === toIdx) return
+        var item = arr.splice(fromIdx, 1)[0]
+        arr.splice(toIdx, 0, item)
+        cfg.tileOrder = arr.join(",")
+    }
+    function resetTileOrder() {
+        cfg.tileOrder = ""
     }
 
     function tileInfo(id) {
@@ -232,17 +257,12 @@ PlasmoidItem {
             else if (Date.now() - root.closedAt > 300) root.popupOpen = true }
         onWheel: wheel => root.volTimerSet(Math.max(0, Math.min(1, root.be.volume + (wheel.angleDelta.y > 0 ? 0.05 : -0.05))))
 
-        Rectangle {
-            anchors.fill: parent
-            anchors.margins: 1
-            radius: 8
-            color: Qt.alpha(Kirigami.Theme.textColor, compact.containsMouse || root.popupOpen ? 0.12 : 0)
-            Behavior on color { ColorAnimation { duration: root.dur(120) } }
-        }
         RowLayout {
             id: row
             anchors.centerIn: parent
             spacing: 6
+            scale: compact.pressed ? 0.90 : (compact.containsMouse ? 1.07 : 1.0)
+            Behavior on scale { NumberAnimation { duration: root.dur(100) } }
             readonly property int isz: Math.max(12, Math.min(compact.height - 6, 18))
             SysIcon { visible: root.cfg.panelCustomIcon !== ""; Layout.preferredWidth: row.isz; Layout.preferredHeight: row.isz; names: [root.cfg.panelCustomIcon] }
             SysIcon { visible: root.cfg.panelCustomIcon === "" && root.cfg.panelWifi; Layout.preferredWidth: row.isz; Layout.preferredHeight: row.isz; names: P.wifiIcons(root.be.wifiOn, root.be.wifiSsid !== "", root.be.wifiSignal, root.be.ethOn) }
@@ -278,6 +298,21 @@ PlasmoidItem {
         try { ownDialog.location = panelLocation } catch (e) {}
         // 0 = çerçevesiz (kendi kartımız/camımız), 1 = Plasma temasının çerçevesi
         try { ownDialog.backgroundHints = cfg.backgroundStyle === 0 ? 1 : 0 } catch (e) {}
+    }
+    function positionDialog() {
+        if (!ownDialog || !compactItem) return
+        try {
+            var pt = compactItem.mapToGlobal(0, 0)
+            var w = ownDialog.width > 0 ? ownDialog.width : cfg.popupWidth
+            var tx = pt.x
+            if (cfg.popupAlign === 0) tx = pt.x + (compactItem.width - w) / 2
+            else if (cfg.popupAlign === 1) tx = pt.x
+            else if (cfg.popupAlign === 2) tx = pt.x + compactItem.width - w
+            tx += cfg.popupOffsetX
+            var minX = Screen.virtualX + 8
+            var maxX = Screen.virtualX + Screen.width - w - 8
+            ownDialog.x = Math.round(Math.max(minX, Math.min(maxX, tx)))
+        } catch (e) {}
     }
     function ensureDialog() {
         if (ownDialog || dialogFailed || cfg.popupMode !== 1) return
