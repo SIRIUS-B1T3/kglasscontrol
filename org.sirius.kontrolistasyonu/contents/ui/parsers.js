@@ -159,12 +159,23 @@ function _gv(re, s) {
     return v.replace(/\\(.)/g, "$1")
 }
 
+function normalizeArtUrl(url) {
+    if (!url) return ""
+    var u = String(url).trim()
+    // Java/Kotlin (ör. SimpMusic) tek eğik çizgili "file:/tmp/..." döndürür → Qt için "file:///tmp/..." yap
+    if (/^file:\/(?!\/)/.test(u)) u = "file:///" + u.substring(6)
+    return u
+}
+
 function parseMedia(meta) {
     var s = String(meta || "")
+    var artist = _gv(/'xesam:artist':\s*<\[\s*(?:'((?:[^'\\]|\\.)*)'|"((?:[^"\\]|\\.)*)")/, s)
+    if (!artist) artist = _gv(/'xesam:albumArtist':\s*<\[\s*(?:'((?:[^'\\]|\\.)*)'|"((?:[^"\\]|\\.)*)")/, s)
+    if (!artist) artist = _gv(/'xesam:album':\s*<(?:'((?:[^'\\]|\\.)*)'|"((?:[^"\\]|\\.)*)")>/, s)
     return {
         title: _gv(/'xesam:title':\s*<(?:'((?:[^'\\]|\\.)*)'|"((?:[^"\\]|\\.)*)")>/, s),
-        artist: _gv(/'xesam:artist':\s*<\[\s*(?:'((?:[^'\\]|\\.)*)'|"((?:[^"\\]|\\.)*)")/, s),
-        art: _gv(/'mpris:artUrl':\s*<(?:'([^']*)'|"([^"]*)")>/, s),
+        artist: artist,
+        art: normalizeArtUrl(_gv(/'mpris:artUrl':\s*<(?:'([^']*)'|"([^"]*)")>/, s)),
         trackid: _gv(/'mpris:trackid':\s*<(?:objectpath\s+)?(?:'([^']*)'|"([^"]*)")>/, s),
         length: parseInt(_gv(/'mpris:length':\s*<(?:u?int64\s+)?(\d+)>/, s)) || 0
     }
@@ -274,11 +285,28 @@ function _fillPlayer(p, s) {
     p.canSeek = !/'CanSeek':\s*<false>/.test(s)
 }
 
+function _mergeMeta(p, s) {
+    var md = parseMedia(s)
+    if (md.title) p.title = md.title
+    if (md.artist) p.artist = md.artist
+    if (md.art) p.art = md.art
+    if (md.length > 0) p.length = md.length
+    if (md.trackid) p.trackid = md.trackid
+    var u = _gv(/'xesam:url':\s*<(?:'([^']*)'|"([^"]*)")>/, s)
+    if (u) p.url = u
+    if (!p.title && p.url) p.title = titleFromUrl(p.url)
+}
+
 function parsePlayers(out) {
     var players = [], cur = null
     String(out).split("\n").forEach(function (l) {
-        if (l.indexOf("mpl=") === 0) { cur = { name: l.substring(4).trim(), identity: "", desktop: "" }; players.push(cur) }
+        if (l.indexOf("mpl=") === 0) { cur = { name: l.substring(4).trim(), identity: "", desktop: "", status: "", title: "", artist: "", art: "", length: 0, trackid: "", url: "", pos: 0, shuffle: false, loop: "None", canSeek: true }; players.push(cur) }
         else if (cur && l.indexOf("mpp=") === 0) _fillPlayer(cur, l.substring(4))
+        else if (cur && l.indexOf("mpm=") === 0) _mergeMeta(cur, l.substring(4))
+        else if (cur && l.indexOf("mppos=") === 0) {
+            var pm = /(?:u?int64\s+)?(\d+)/.exec(l.substring(6))
+            if (pm) { var pv = parseInt(pm[1]) || 0; if (pv > 0 || cur.pos === 0) cur.pos = pv }
+        }
         else if (cur && l.indexOf("mpi=") === 0) {
             var s = l.substring(4)
             cur.identity = _gv(/'Identity':\s*<(?:'((?:[^'\\]|\\.)*)'|"((?:[^"\\]|\\.)*)")>/, s)

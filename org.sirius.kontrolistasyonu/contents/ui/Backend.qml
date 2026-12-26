@@ -59,6 +59,9 @@ Item {
     property bool mediaShuffle: false
     property string mediaLoop: "None"
     property bool mediaCanSeek: true
+    property real _seekLockUntil: 0
+    property string iconTheme: ""
+    property int iconRev: 0
     property string wallpaper: ""
     property var displays: []
     property var kbBacklight: null
@@ -137,6 +140,7 @@ echo "bt=$(bluetoothctl show 2>/dev/null | awk '/Powered:/{print $2}')"
 echo "btdev=$(bluetoothctl devices Connected 2>/dev/null | grep '^Device' | head -1 | cut -d' ' -f3-)"
 echo "tlp=$(systemctl is-active tlp 2>/dev/null)"
 echo "night=$(kreadconfig6 --file kwinrc --group NightColor --key Active)"
+echo "ictheme=$(kreadconfig6 --file kdeglobals --group Icons --key Theme 2>/dev/null)"
 echo "caf=$(pgrep -f '[s]leep 31536000' >/dev/null && echo 1 || echo 0)"
 p=$(gdbus call --system --dest net.hadess.PowerProfiles --object-path /net/hadess/PowerProfiles --method org.freedesktop.DBus.Properties.Get net.hadess.PowerProfiles ActiveProfile 2>/dev/null || gdbus call --system --dest org.freedesktop.UPower.PowerProfiles --object-path /org/freedesktop/UPower/PowerProfiles --method org.freedesktop.DBus.Properties.Get org.freedesktop.UPower.PowerProfiles ActiveProfile 2>/dev/null)
 echo "prof=$(echo "$p" | grep -o "'[^']*'" | tr -d "'")"
@@ -167,6 +171,11 @@ elif command -v wpctl >/dev/null 2>&1; then
   echo "$WV" | grep -qi MUTED && echo "mute=yes" || echo "mute=no"
 fi
 B=$(ls -d /sys/class/power_supply/BAT* 2>/dev/null | head -1)
+if [ -z "$B" ]; then
+  for _p in /sys/class/power_supply/*; do
+    if [ -r "$_p/type" ] && [ "$(cat "$_p/type" 2>/dev/null)" = "Battery" ] && [ -s "$_p/capacity" ]; then B="$_p"; break; fi
+  done
+fi
 if [ -n "$B" ]; then
   E=energy; [ -e $B/energy_now ] || E=charge
   echo "bat=$(cat $B/capacity 2>/dev/null)"; echo "batst=$(cat $B/status 2>/dev/null)"
@@ -174,11 +183,66 @@ if [ -n "$B" ]; then
   echo "bate=$(cat $B/$E"_now" 2>/dev/null)"; echo "batf=$(cat $B/$E"_full" 2>/dev/null)"
   if [ -e $B/power_now ]; then echo "batp=$(cat $B/power_now)"; echo "batw=1"; else echo "batp=$(cat $B/current_now 2>/dev/null)"; fi
 fi
-for n in $(gdbus call --session --dest org.freedesktop.DBus --object-path /org/freedesktop/DBus --method org.freedesktop.DBus.ListNames 2>/dev/null | grep -o 'org[.]mpris[.]MediaPlayer2[.][A-Za-z0-9_.-]*'); do
+for n in $(gdbus call --session --dest org.freedesktop.DBus --object-path /org/freedesktop/DBus --method org.freedesktop.DBus.ListNames 2>/dev/null | grep -o "'org\.mpris\.MediaPlayer2\.[^']*'" | tr -d "'"); do
   echo "mpl=$n"
-  echo "mpp=$(gdbus call --session --dest $n --object-path /org/mpris/MediaPlayer2 --method org.freedesktop.DBus.Properties.GetAll org.mpris.MediaPlayer2.Player 2>/dev/null | tr -s '[:space:]' ' ')"
-  echo "mpi=$(gdbus call --session --dest $n --object-path /org/mpris/MediaPlayer2 --method org.freedesktop.DBus.Properties.GetAll org.mpris.MediaPlayer2 2>/dev/null | tr -s '[:space:]' ' ')"
+  echo "mpp=$(gdbus call --session --dest "$n" --object-path /org/mpris/MediaPlayer2 --method org.freedesktop.DBus.Properties.GetAll org.mpris.MediaPlayer2.Player 2>/dev/null | tr -s '[:space:]' ' ')"
+  echo "mpm=$(gdbus call --session --dest "$n" --object-path /org/mpris/MediaPlayer2 --method org.freedesktop.DBus.Properties.Get org.mpris.MediaPlayer2.Player Metadata 2>/dev/null | tr -s '[:space:]' ' ')"
+  echo "mppos=$(gdbus call --session --dest "$n" --object-path /org/mpris/MediaPlayer2 --method org.freedesktop.DBus.Properties.Get org.mpris.MediaPlayer2.Player Position 2>/dev/null | tr -s '[:space:]' ' ')"
+  echo "mpi=$(gdbus call --session --dest "$n" --object-path /org/mpris/MediaPlayer2 --method org.freedesktop.DBus.Properties.GetAll org.mpris.MediaPlayer2 2>/dev/null | tr -s '[:space:]' ' ')"
 done`
+
+    readonly property string mediaOnlyScript: `export LC_ALL=C.UTF-8 2>/dev/null || export LC_ALL=C
+for n in $(gdbus call --session --dest org.freedesktop.DBus --object-path /org/freedesktop/DBus --method org.freedesktop.DBus.ListNames 2>/dev/null | grep -o "'org\.mpris\.MediaPlayer2\.[^']*'" | tr -d "'"); do
+  echo "mpl=$n"
+  echo "mpp=$(gdbus call --session --dest "$n" --object-path /org/mpris/MediaPlayer2 --method org.freedesktop.DBus.Properties.GetAll org.mpris.MediaPlayer2.Player 2>/dev/null | tr -s '[:space:]' ' ')"
+  echo "mpm=$(gdbus call --session --dest "$n" --object-path /org/mpris/MediaPlayer2 --method org.freedesktop.DBus.Properties.Get org.mpris.MediaPlayer2.Player Metadata 2>/dev/null | tr -s '[:space:]' ' ')"
+  echo "mppos=$(gdbus call --session --dest "$n" --object-path /org/mpris/MediaPlayer2 --method org.freedesktop.DBus.Properties.Get org.mpris.MediaPlayer2.Player Position 2>/dev/null | tr -s '[:space:]' ' ')"
+  echo "mpi=$(gdbus call --session --dest "$n" --object-path /org/mpris/MediaPlayer2 --method org.freedesktop.DBus.Properties.GetAll org.mpris.MediaPlayer2 2>/dev/null | tr -s '[:space:]' ' ')"
+done`
+
+    function _applyPlayerList(pl) {
+        players = pl
+        var cur = null
+        for (var i2 = 0; i2 < pl.length; i2++) if (mediaSel && pl[i2].name === mediaSel) cur = pl[i2]
+        if (!cur) { for (var j = 0; j < pl.length; j++) if (pl[j].status === "Playing") { cur = pl[j]; break } }
+        if (!cur && pl.length) cur = pl[0]
+        var switched = cur ? (cur.name !== mediaPlayer) : (mediaPlayer !== "")
+        mediaPlayer = cur ? cur.name : ""
+        mediaStatus = cur ? cur.status : ""
+        mediaTitle = cur ? (cur.title || cur.identity || "") : ""
+        mediaArtist = cur ? cur.artist : ""
+        mediaArt = cur ? cur.art : ""
+        mediaLen = cur ? cur.length : 0
+        if (switched || Date.now() >= _seekLockUntil) mediaPos = cur ? cur.pos : 0
+        mediaTrackId = cur ? cur.trackid : ""
+        mediaIdentity = cur ? cur.identity : ""
+        mediaDesktop = cur ? cur.desktop : ""
+        mediaShuffle = cur ? cur.shuffle : false
+        mediaLoop = cur ? cur.loop : "None"
+        mediaCanSeek = cur ? cur.canSeek : true
+    }
+
+    function selectPlayer(name) {
+        if (!name || name === mediaPlayer) return
+        mediaSel = name
+        _seekLockUntil = 0
+        _applyPlayerList(players)
+        pollMediaFast()
+    }
+
+    function cyclePlayer(dir) {
+        if (!players || players.length < 2) return
+        var idx = 0
+        for (var i = 0; i < players.length; i++) {
+            if (players[i].name === mediaPlayer) { idx = i; break }
+        }
+        var next = (idx + (dir >= 0 ? 1 : -1) + players.length) % players.length
+        selectPlayer(players[next].name)
+    }
+
+    function applyMediaOnly(out) { _applyPlayerList(P.parsePlayers(out)) }
+
+    function pollMediaFast() { run(mediaOnlyScript, applyMediaOnly) }
 
     readonly property string infoScript: `U=$(id -un); echo "user=$U"; echo "full=$(getent passwd $U | cut -d: -f5 | cut -d, -f1)"; echo "home=$HOME"
 for f in "$HOME/.face.icon" "$HOME/.face" "/var/lib/AccountsService/icons/$U"; do if [ -s "$f" ]; then echo "face=$f"; break; fi; done
@@ -242,6 +306,11 @@ if [ -n "$kb" ]; then echo "kb=$kb|$km"; fi`
         btOn = (m.bt === "yes")
         btDevice = m.btdev || ""
         nightOn = (m.night === "true")
+        if (m.ictheme && m.ictheme !== iconTheme) {
+            var hadTheme = iconTheme !== ""
+            iconTheme = m.ictheme
+            if (hadTheme) iconRev = iconRev + 1
+        }
         caffeineOn = (m.caf === "1")
         profile = m.prof || ""
 
@@ -254,7 +323,7 @@ if [ -n "$kb" ]; then echo "kb=$kb|$km"; fi`
             if (!draggingBri) brightness = Math.max(0, Math.min(1, b / bm))
         }
         var mv = /(\d+)%/.exec(m.vol || "")
-        if (mv && !draggingVol) volume = Math.max(0, Math.min(1, parseInt(mv[1]) / 100))
+        if (mv && !draggingVol) volume = Math.max(0, Math.min(1.5, parseInt(mv[1]) / 100))
         muted = /yes/i.test(m.mute || "")
 
         var bp = parseInt(m.bat)
@@ -268,25 +337,7 @@ if [ -n "$kb" ]; then echo "kb=$kb|$km"; fi`
         tlpActive = (m.tlp === "active")
         batWatts = m.batw === "1" ? (parseFloat(m.batp) || 0) / 1000000 : 0
 
-        var pl = P.parsePlayers(out)
-        players = pl
-        var cur = null
-        for (var i2 = 0; i2 < pl.length; i2++) if (mediaSel && pl[i2].name === mediaSel) cur = pl[i2]
-        if (!cur) { for (var j = 0; j < pl.length; j++) if (pl[j].status === "Playing") { cur = pl[j]; break } }
-        if (!cur && pl.length) cur = pl[0]
-        mediaPlayer = cur ? cur.name : ""
-        mediaStatus = cur ? cur.status : ""
-        mediaTitle = cur ? (cur.title || cur.identity || "") : ""
-        mediaArtist = cur ? cur.artist : ""
-        mediaArt = cur ? cur.art : ""
-        mediaLen = cur ? cur.length : 0
-        mediaPos = cur ? cur.pos : 0
-        mediaTrackId = cur ? cur.trackid : ""
-        mediaIdentity = cur ? cur.identity : ""
-        mediaDesktop = cur ? cur.desktop : ""
-        mediaShuffle = cur ? cur.shuffle : false
-        mediaLoop = cur ? cur.loop : "None"
-        mediaCanSeek = cur ? cur.canSeek : true
+        _applyPlayerList(P.parsePlayers(out))
 
         var cp = (m.cpu || "").split(/\s+/).slice(1).map(Number)
         if (cp.length >= 5) {
@@ -437,6 +488,22 @@ if [ -n "$kb" ]; then echo "kb=$kb|$km"; fi`
         run("gdbus call --session --dest org.kde.Solid.PowerManagement --object-path /org/kde/Solid/PowerManagement/Actions/KeyboardBrightnessControl --method org.kde.Solid.PowerManagement.Actions.KeyboardBrightnessControl.setKeyboardBrightness " + Math.round(v))
     }
     function setSinkVolume(name, frac) { run("pactl set-sink-mute " + q(name) + " 0; pactl set-sink-volume " + q(name) + " " + Math.round(frac * 100) + "%") }
+    function clampVolumesTo100() {
+        var cmds = []
+        if (audio && Array.isArray(audio.sinks)) {
+            audio.sinks.forEach(function (s) { if (s.vol > 1.001) cmds.push("pactl set-sink-volume " + q(s.name) + " 100%") })
+        }
+        if (audio && Array.isArray(audio.sources)) {
+            audio.sources.forEach(function (s) { if (s.vol > 1.001) cmds.push("pactl set-source-volume " + q(s.name) + " 100%") })
+        }
+        if (audio && Array.isArray(audio.inputs)) {
+            audio.inputs.forEach(function (inp) { if (inp.vol > 1.001) cmds.push("pactl set-sink-input-volume " + inp.index + " 100%") })
+        }
+        // Varsayılan çıkışı da sistemden canlı kontrol edip %100 üstündeyse doğrudan %100'e indir
+        cmds.push("if command -v pactl >/dev/null 2>&1; then V=$(pactl get-sink-volume @DEFAULT_SINK@ 2>/dev/null | grep -o '[0-9]\\+%' | head -1 | tr -d '%'); if [ -n \"$V\" ] && [ \"$V\" -gt 100 ]; then pactl set-sink-volume @DEFAULT_SINK@ 100%; fi; elif command -v wpctl >/dev/null 2>&1; then wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 100% 2>/dev/null || true; fi")
+        if (volume > 1.0) volume = 1.0
+        run(cmds.join("; ") + "; echo ok", function () { _audSig = ""; refreshAudio(); poll() })
+    }
     function setSourceVolume(name, frac) { run("pactl set-source-mute " + q(name) + " 0; pactl set-source-volume " + q(name) + " " + Math.round(frac * 100) + "%") }
     function setInputVolume(index, frac) { run("pactl set-sink-input-mute " + index + " 0; pactl set-sink-input-volume " + index + " " + Math.round(frac * 100) + "%") }
     function toggleSinkMute(name) { run("pactl set-sink-mute " + q(name) + " toggle; echo ok", function () { _audSig = ""; refreshAudio() }) }
@@ -448,6 +515,7 @@ if [ -n "$kb" ]; then echo "kb=$kb|$km"; fi`
     Timer { id: pollTimer; interval: be.popupOpen ? be.pollMs : 8000; repeat: true; running: true; triggeredOnStart: true; onTriggered: be.poll() }
     Timer { id: kdcTimer; interval: be.popupOpen ? 6000 : 45000; repeat: true; running: true; triggeredOnStart: true; onTriggered: be.refreshKdc() }
     Timer { id: refreshSoon; interval: 700; onTriggered: be.poll() }
+    Timer { id: fastMediaSoon; interval: 180; onTriggered: be.pollMediaFast() }
     onPopupOpenChanged: if (popupOpen) { run(infoScript, applyInfo); poll() }
     onPageChanged: if (page === "wifi") refreshWifi(true); else pollPage()
     Component.onCompleted: {
@@ -562,11 +630,19 @@ if [ -n "$kb" ]; then echo "kb=$kb|$km"; fi`
     function mediaCtl(method) { mediaCtlFor(mediaPlayer, method) }
     function mediaCtlFor(name, method) {
         if (!name) return
-        runLater("gdbus call --session --dest " + name + " --object-path /org/mpris/MediaPlayer2 --method org.mpris.MediaPlayer2.Player." + method)
+        if (name === mediaPlayer) {
+            if (method === "PlayPause") mediaStatus = (mediaStatus === "Playing" ? "Paused" : "Playing")
+            else if (method === "Play") mediaStatus = "Playing"
+            else if (method === "Pause" || method === "Stop") mediaStatus = "Paused"
+        }
+        var cmd = "if command -v dbus-send >/dev/null 2>&1; then dbus-send --session --type=method_call --dest=" + q(name)
+                + " /org/mpris/MediaPlayer2 org.mpris.MediaPlayer2.Player." + method
+                + "; else gdbus call --session --dest " + q(name) + " --object-path /org/mpris/MediaPlayer2 --method org.mpris.MediaPlayer2.Player." + method + "; fi"
+        run(cmd, function () { fastMediaSoon.restart() })
     }
     function mediaSetProp(prop, variant) {
         if (!mediaPlayer) return
-        runLater("gdbus call --session --dest " + mediaPlayer + " --object-path /org/mpris/MediaPlayer2 --method org.freedesktop.DBus.Properties.Set org.mpris.MediaPlayer2.Player " + prop + " " + q(variant))
+        runLater("gdbus call --session --dest " + q(mediaPlayer) + " --object-path /org/mpris/MediaPlayer2 --method org.freedesktop.DBus.Properties.Set org.mpris.MediaPlayer2.Player " + prop + " " + q(variant))
     }
     function toggleShuffle() { mediaShuffle = !mediaShuffle; mediaSetProp("Shuffle", "<" + (mediaShuffle ? "true" : "false") + ">") }
     function cycleLoop() {
@@ -575,11 +651,43 @@ if [ -n "$kb" ]; then echo "kb=$kb|$km"; fi`
         mediaSetProp("LoopStatus", "<'" + n + "'>")
     }
     function mediaSeek(frac) {
-        if (!mediaPlayer || !mediaTrackId || mediaLen <= 0) return
-        runLater("gdbus call --session --dest " + mediaPlayer + " --object-path /org/mpris/MediaPlayer2 --method org.mpris.MediaPlayer2.Player.SetPosition " + q(mediaTrackId) + " " + Math.round(frac * mediaLen))
+        if (!mediaPlayer || mediaLen <= 0) return
+        var targetUs = Math.max(0, Math.min(mediaLen, Math.round(frac * mediaLen)))
+        var deltaUs = Math.round(targetUs - mediaPos)
+        mediaPos = targetUs
+        _seekLockUntil = Date.now() + 1800
+        var tid = mediaTrackId || "/org/mpris/MediaPlayer2/TrackList/NoTrack"
+        var cmd = "if command -v dbus-send >/dev/null 2>&1; then "
+                + "dbus-send --session --type=method_call --print-reply --dest=" + q(mediaPlayer)
+                + " /org/mpris/MediaPlayer2 org.mpris.MediaPlayer2.Player.SetPosition objpath:" + q(tid) + " int64:" + targetUs
+                + " >/dev/null 2>&1 || dbus-send --session --type=method_call --dest=" + q(mediaPlayer)
+                + " /org/mpris/MediaPlayer2 org.mpris.MediaPlayer2.Player.Seek int64:" + deltaUs
+                + "; else gdbus call --session --dest " + q(mediaPlayer) + " --object-path /org/mpris/MediaPlayer2 --method org.mpris.MediaPlayer2.Player.SetPosition " + q(tid) + " " + targetUs
+                + " >/dev/null 2>&1 || gdbus call --session --dest " + q(mediaPlayer) + " --object-path /org/mpris/MediaPlayer2 --method org.mpris.MediaPlayer2.Player.Seek -- " + deltaUs + "; fi"
+        run(cmd, function () { fastMediaSoon.restart() })
+    }
+    function mediaSeekRelative(deltaSec) {
+        if (!mediaPlayer || !mediaCanSeek) return
+        var us = Math.round(deltaSec * 1000000)
+        if (mediaLen > 0) {
+            mediaPos = Math.max(0, Math.min(mediaLen, mediaPos + us))
+            _seekLockUntil = Date.now() + 1400
+        }
+        var cmd = "if command -v dbus-send >/dev/null 2>&1; then dbus-send --session --type=method_call --dest=" + q(mediaPlayer)
+                + " /org/mpris/MediaPlayer2 org.mpris.MediaPlayer2.Player.Seek int64:" + us
+                + "; else gdbus call --session --dest " + q(mediaPlayer) + " --object-path /org/mpris/MediaPlayer2 --method org.mpris.MediaPlayer2.Player.Seek -- " + us + "; fi"
+        run(cmd, function () { fastMediaSoon.restart() })
     }
     function openSystemMonitor() { run("plasma-systemmonitor || ksysguard || systemsettings") }
-    function openKcm(name) { run("kcmshell6 " + name + " >/dev/null 2>&1 || systemsettings " + name) }
+    function openKdeConnect() {
+        run("if command -v kdeconnect-app >/dev/null 2>&1; then nohup setsid kdeconnect-app >/dev/null 2>&1 & "
+            + "elif command -v kdeconnect-settings >/dev/null 2>&1; then nohup setsid kdeconnect-settings >/dev/null 2>&1 & "
+            + "else kcmshell6 kcm_kdeconnect >/dev/null 2>&1 || systemsettings kcm_kdeconnect >/dev/null 2>&1 & fi")
+    }
+    function openKcm(name) {
+        if (name === "kcm_kdeconnect") { openKdeConnect(); return }
+        run("kcmshell6 " + name + " >/dev/null 2>&1 || systemsettings " + name)
+    }
     function screenshot() { run("sleep 0.5; spectacle -r") }
     function powerAction(cmd) { run(cmd) }
 }

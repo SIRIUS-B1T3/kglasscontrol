@@ -104,7 +104,10 @@ Item {
         PlasmaComponents3.Switch {
             text: "Azami ses seviyesini yükselt"
             checked: app.cfg.raiseMaxVolume
-            onToggled: app.cfg.raiseMaxVolume = checked
+            onToggled: {
+                app.cfg.raiseMaxVolume = checked
+                if (!checked) page.be.clampVolumesTo100()
+            }
         }
     }
 }

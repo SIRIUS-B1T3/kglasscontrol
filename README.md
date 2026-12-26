@@ -52,3 +52,11 @@ curl -fsSL https://github.com/SIRIUS-B1T3/kglasscontrol/releases/latest/download
 - Medya bandı: bulanık kapak kart alanından büyük çizilip yuvarlak maskeyle kırpılıyor (kenar halesi/gölge kalktı); koyu degrade yerine hafif düz örtü.
 - IconButton: ikon rengi üst temayı devralıyor (koyu bandda düğmeler artık beyaz).
 - Standart popup'ta cam/kart, tema çerçevesinin üstünü örter (kare kutu görünümü azalır).
+
+## v3.16
+- **Gerçek KWin canlı bulanıklığı & kenarsız tam ekran medya:** Varsayılan arka plan gerçek KWin blur (`backgroundStyle=0`); çerçevesiz modda da beyaz pencereler üstünde kaybolmayı önleyen 5 katmanlı yumuşak dış gölge eklendi. Tam ekran Medya görünümündeki beyaz kenarlar kaldırıldı.
+- **Medya & Tarayıcı iyileştirmeleri:** Chromium/Chrome/Brave/Firefox ve SimpMusic için açık tipli `dbus-send` (`SetPosition` / `Seek`), anlık oynat/durdur tepkisi, sıfır gecikmeli kaynak geçişi, medya kartında sola/sağa kaydırarak animasyonlu kaynak değiştirme, geçen/toplam süre etiketleri, yumuşatılmış dönen albüm kapağı (`layer.samples: 4`) ve tüm düzenlerde açılıp kapatılabilen albüm kapağı bulanıklığı (`AlbumBlurBg`).
+- **Otomatik ikon teması algılama & SysIcon:** Sistem ikon paketi değiştiğinde tüm panel ve popup ikonları otomatik yenilenir; `QVariantList` (`PowerStrip` vb.) ve Breeze/Win11/Papirus uyumluluğu düzeltildi.
+- **Akıllı konumlandırma & sürükle-bırak:** Wayland + X11 uyumlu yerel `visualParent` konum çıpası, 3×2 görsel ekran konumu seçicisi, basılı tutarak sürükle-bırak karo sıralama, tam 1:1 kare panel butonu, düzeltilmiş geniş kart düzeni.
+- **Ses & KDE Connect:** "Azami ses seviyesini yükselt" artık ana kartta da `%150`'ye kadar çalışır ve kapatılınca gerçek ses otomatik `%100`'e iner. KDE Connect'te tek satırda 4 kompakt buton, cihaz pil rozeti ve `kdeconnect-app` doğrudan başlatma eklendi.
+- **Otomatik güncelleme, sürüm geri alma & küresel ayarlar:** GitHub Releases üzerinden otomatik güncelleme, eski sürümlere geri dönüş (çevrimdışı yerel yedekli) ve güncellemelerde sıfırlanmayan küresel `~/.config/kglasscontrol/config.json`.

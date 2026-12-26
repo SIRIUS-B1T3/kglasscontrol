@@ -31,10 +31,11 @@ PlasmaComponents3.Button {
     }
 
     contentItem: RowLayout {
-        spacing: b.iconNames.length > 0 && b.text !== "" ? 6 : 0
+        spacing: b.iconNames.length > 0 && b.text !== "" ? 5 : 0
         Item {
             visible: b.iconNames.length > 0
-            Layout.preferredWidth: 16; Layout.preferredHeight: 16
+            readonly property int isz: b.implicitHeight <= 28 ? 14 : 16
+            Layout.preferredWidth: isz; Layout.preferredHeight: isz
             Layout.alignment: Qt.AlignVCenter
             Kirigami.Theme.colorSet: b.highlighted ? Kirigami.Theme.Selection : Kirigami.Theme.Window
             Kirigami.Theme.inherit: !b.highlighted
@@ -44,7 +45,7 @@ PlasmaComponents3.Button {
             visible: b.text !== ""
             Layout.fillWidth: true
             text: b.text
-            font.pixelSize: 12
+            font.pixelSize: b.implicitHeight <= 28 ? 11 : 12
             font.weight: b.highlighted ? Font.DemiBold : Font.Normal
             color: b.highlighted ? Kirigami.Theme.highlightedTextColor : Kirigami.Theme.textColor
             opacity: b.enabled ? 1.0 : 0.45

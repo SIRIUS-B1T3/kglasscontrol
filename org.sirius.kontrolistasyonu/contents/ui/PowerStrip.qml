@@ -26,11 +26,11 @@ Item {
         spacing: 6
         Repeater {
             model: [
-                { icons: ["system-lock-screen", "lock"], label: "Kilitle", cmd: "loginctl lock-session", confirm: false },
-                { icons: ["system-suspend", "system-suspend-hibernate"], label: "Uyku", cmd: "systemctl suspend", confirm: false },
-                { icons: ["system-log-out", "application-exit"], label: "Çıkış", cmd: "gdbus call --session --dest org.kde.Shutdown --object-path /Shutdown --method org.kde.Shutdown.logout", confirm: true },
-                { icons: ["system-reboot", "view-refresh"], label: "Yeniden", cmd: "systemctl reboot", confirm: true },
-                { icons: ["system-shutdown", "application-exit"], label: "Kapat", cmd: "systemctl poweroff", confirm: true }
+                { icons: ["system-lock-screen", "system-lock-screen-symbolic"], label: "Kilitle", cmd: "loginctl lock-session", confirm: false },
+                { icons: ["system-suspend", "system-suspend-symbolic", "system-suspend-hibernate"], label: "Uyku", cmd: "systemctl suspend", confirm: false },
+                { icons: ["system-log-out", "system-log-out-symbolic", "application-exit"], label: "Çıkış", cmd: "gdbus call --session --dest org.kde.Shutdown --object-path /Shutdown --method org.kde.Shutdown.logout", confirm: true },
+                { icons: ["system-reboot", "system-reboot-symbolic", "view-refresh"], label: "Yeniden", cmd: "systemctl reboot", confirm: true },
+                { icons: ["system-shutdown", "system-shutdown-symbolic", "application-exit"], label: "Kapat", cmd: "systemctl poweroff", confirm: true }
             ]
             delegate: Rectangle {
                 id: pbtn

@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
+import QtQuick.Effects
 import QtQuick.Controls as QQC2
 import org.kde.kirigami as Kirigami
 import "parsers.js" as P
@@ -10,39 +11,88 @@ Item {
     Kirigami.Theme.colorSet: Kirigami.Theme.Window
     Kirigami.Theme.inherit: false
     readonly property int pad: app.cfg.backgroundStyle === 0 ? 10 : 16
-    Layout.minimumWidth: app.cfg.popupWidth
-    Layout.maximumWidth: app.cfg.popupWidth
-    Layout.minimumHeight: mainCol.implicitHeight + pad * 2
-    Layout.maximumHeight: mainCol.implicitHeight + pad * 2
-    implicitWidth: app.cfg.popupWidth
-    implicitHeight: mainCol.implicitHeight + pad * 2
+    readonly property int shadowPad: (app.useStd || app.cfg.backgroundStyle === 0) ? 0 : 12
+    readonly property real outerRadius: app.cardRadius + 8
+    Layout.minimumWidth: app.cfg.popupWidth + shadowPad * 2
+    Layout.maximumWidth: app.cfg.popupWidth + shadowPad * 2
+    Layout.minimumHeight: mainCol.implicitHeight + pad * 2 + shadowPad * 2
+    Layout.maximumHeight: mainCol.implicitHeight + pad * 2 + shadowPad * 2
+    implicitWidth: app.cfg.popupWidth + shadowPad * 2
+    implicitHeight: mainCol.implicitHeight + pad * 2 + shadowPad * 2
 
-    // Çerçevesiz modlar: düz saydam kart (1) veya duvar kâğıdı camı (2)
-    Rectangle {
-        anchors.fill: parent
-        anchors.margins: 0
-        visible: app.cfg.backgroundStyle === 1
-        radius: app.cardRadius + 8
-        color: Qt.alpha(Kirigami.Theme.backgroundColor, app.cfg.panelOpacity / 100)
-        border.width: 1
-        border.color: Qt.alpha(Kirigami.Theme.textColor, 0.15)
-    }
-    GlassBackground {
-        anchors.fill: parent
-        anchors.margins: 0
-        visible: app.cfg.backgroundStyle === 2
-        active: app.popupOpen && app.cfg.backgroundStyle === 2
-        wallpaper: app.be.wallpaper
-        radius: app.cardRadius + 8
-        tint: app.cfg.glassTint / 100
-        blurAmount: app.cfg.glassBlur / 100
+    // Çerçevesiz modlarda beyaz/açık pencereler üzerinde kaybolmayı önleyen yumuşak dış gölge
+    // (iç kısım tamamen saydam kaldığı için buzlu camın rengini karartmaz)
+    Repeater {
+        model: panel.shadowPad > 0 ? 5 : 0
+        delegate: Rectangle {
+            required property int index
+            readonly property real spread: (index + 1) * 2
+            x: cardFrame.x - spread
+            y: cardFrame.y - spread + Math.min(3, index * 0.7)
+            width: cardFrame.width + spread * 2
+            height: cardFrame.height + spread * 2
+            radius: panel.outerRadius + spread
+            color: "transparent"
+            border.width: 2.5
+            border.color: Qt.rgba(0, 0, 0, (app.darkTheme ? 0.22 : 0.095) * (1 - index / 5.2))
+        }
     }
 
     Item {
-        id: viewport
+        id: cardFrame
         anchors.fill: parent
-        anchors.margins: panel.pad
-        clip: true
+        anchors.margins: panel.shadowPad
+
+        // Çerçevesiz modlar: yüksek kontrastlı buzlu saydam kart (1) veya duvar kâğıdı camı (2)
+        Rectangle {
+            anchors.fill: parent
+            visible: app.cfg.backgroundStyle === 1
+            radius: panel.outerRadius
+            readonly property color baseSurface: app.darkTheme
+                ? Kirigami.Theme.backgroundColor
+                : Qt.tint(Kirigami.Theme.backgroundColor, Qt.rgba(0.87, 0.91, 0.96, 0.42))
+            color: Qt.alpha(baseSurface, app.cfg.panelOpacity / 100)
+            border.width: 1
+            border.color: app.darkTheme ? Qt.rgba(1, 1, 1, 0.14) : Qt.rgba(0, 0, 0, 0.16)
+
+            // İnce iç cam parıltısı (tutarlı yükseltilmiş kart görünümü)
+            Rectangle {
+                anchors.fill: parent
+                anchors.margins: 1
+                radius: Math.max(0, parent.radius - 1)
+                color: "transparent"
+                border.width: 1
+                border.color: app.darkTheme ? Qt.rgba(1, 1, 1, 0.05) : Qt.rgba(1, 1, 1, 0.72)
+            }
+        }
+        GlassBackground {
+            anchors.fill: parent
+            visible: app.cfg.backgroundStyle === 2
+            active: app.popupOpen && app.cfg.backgroundStyle === 2
+            wallpaper: app.be.wallpaper
+            radius: panel.outerRadius
+            tint: app.cfg.glassTint / 100
+            blurAmount: app.cfg.glassBlur / 100
+        }
+        // İsteğe bağlı tüm panel albüm bulanıklığı + Medya tam ekran sayfasında kenarsız (beyaz çerçevesiz) albüm arka planı
+        AlbumBlurBg {
+            id: panelAlbumBg
+            anchors.fill: parent
+            anchors.margins: app.cfg.backgroundStyle === 0 ? -12 : 0
+            source: app.be.mediaArt
+            radius: app.cfg.backgroundStyle === 0 ? 10 : panel.outerRadius
+            active: app.popupOpen && (app.cfg.panelMediaBlur || (app.page === "media" && app.cfg.mediaBlurBg))
+            tintAlpha: app.page === "media" ? 0.42 : (app.darkTheme ? 0.52 : 0.36)
+            blurAmount: 1.0
+        }
+
+        Item {
+            id: viewport
+            anchors.fill: parent
+            anchors.margins: panel.pad
+            clip: true
+            Kirigami.Theme.colorSet: panelAlbumBg.ready ? Kirigami.Theme.Complementary : Kirigami.Theme.Window
+            Kirigami.Theme.inherit: !panelAlbumBg.ready
 
         // ── ana görünüm ──
         Item {
@@ -189,6 +239,7 @@ Item {
                             iconNames: info.icons
                             label: info.label
                             subLabel: info.sub
+                            badge: info.badge || ""
                             active: info.active
                             hasPage: app.cfg.tileShape === 4 ? (info.chevron === true) : (info.page !== "" || info.kcm !== "")
                             onClicked: app.tileClick(modelData)
@@ -227,10 +278,11 @@ Item {
                             Layout.fillWidth: true
                             visible: app.be.hasAudio
                             app: panel.app; slim: true; plainIcon: true; showText: false
+                            textScale: app.maxVol
                             iconNames: P.volIcons(app.be.volume, app.be.muted)
-                            value: app.be.muted ? 0 : app.be.volume
+                            value: app.be.muted ? 0 : Math.min(1, app.be.volume / app.maxVol)
                             onPressedChanged: app.be.draggingVol = pressed
-                            onMoved: v => app.volTimerSet(v)
+                            onMoved: v => app.volTimerSet(v * app.maxVol)
                             onChevronClicked: app.openPage("audio")
                             onIconClicked: app.be.toggleMute()
                         }
@@ -263,9 +315,9 @@ Item {
                         visible: app.cfg.showSliders && app.be.hasAudio
                         app: panel.app
                         iconNames: P.volIcons(app.be.volume, app.be.muted)
-                        value: app.be.muted ? 0 : app.be.volume
+                        value: app.be.muted ? 0 : Math.min(1, app.be.volume / app.maxVol)
                         onPressedChanged: app.be.draggingVol = pressed
-                        onMoved: v => app.volTimerSet(v)
+                        onMoved: v => app.volTimerSet(v * app.maxVol)
                         onChevronClicked: app.openPage("audio")
                         onIconClicked: app.be.toggleMute()
                     }
@@ -292,10 +344,11 @@ Item {
                         Layout.fillWidth: true
                         visible: app.cfg.showSliders && app.be.hasAudio
                         app: panel.app
+                        textScale: app.maxVol
                         iconNames: P.volIcons(app.be.volume, app.be.muted)
-                        value: app.be.muted ? 0 : app.be.volume
+                        value: app.be.muted ? 0 : Math.min(1, app.be.volume / app.maxVol)
                         onPressedChanged: app.be.draggingVol = pressed
-                        onMoved: v => app.volTimerSet(v)
+                        onMoved: v => app.volTimerSet(v * app.maxVol)
                         onChevronClicked: app.openPage("audio")
                         onIconClicked: app.be.toggleMute()
                     }
@@ -339,6 +392,7 @@ Item {
                     if (files[panel.app.shownPage]) pageLoader.setSource(files[panel.app.shownPage], { "app": panel.app })
                 }
             }
+        }
         }
     }
 }

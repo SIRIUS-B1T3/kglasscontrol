@@ -12,6 +12,7 @@ Item {
     Rectangle {
         anchors.fill: parent
         radius: ri.radius
+        antialiasing: true
         color: Qt.alpha(Kirigami.Theme.highlightColor, 0.22)
         visible: !ri.ready
     }
@@ -27,22 +28,34 @@ Item {
         anchors.fill: parent
         fillMode: Image.PreserveAspectCrop
         asynchronous: true
+        cache: false
+        smooth: true
+        mipmap: true
+        antialiasing: true
         visible: false
-        sourceSize.width: ri.width * 2
-        sourceSize.height: ri.height * 2
+        sourceSize.width: Math.max(128, ri.width * 3)
+        sourceSize.height: Math.max(128, ri.height * 3)
     }
     Rectangle {
         id: mask
         anchors.fill: parent
         radius: ri.radius
+        antialiasing: true
+        smooth: true
         visible: false
         layer.enabled: true
+        layer.smooth: true
+        layer.samples: 4
     }
     MultiEffect {
         anchors.fill: parent
         source: img
+        smooth: true
+        antialiasing: true
         maskEnabled: true
         maskSource: mask
+        maskThresholdMin: 0.42
+        maskSpreadAtMin: 0.18
         visible: ri.ready
     }
 }

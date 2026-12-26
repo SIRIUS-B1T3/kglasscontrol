@@ -12,6 +12,7 @@ PlasmoidItem {
     // ───────── Yapılandırma → görünüm özellikleri ─────────
     readonly property var cfg: Plasmoid.configuration
     readonly property real speed: cfg.animations ? cfg.animSpeed / 100 : 0
+    readonly property real maxVol: cfg.raiseMaxVolume ? 1.5 : 1.0
     readonly property int cardRadius: cfg.cardRadius
     readonly property bool glass: cfg.glass
     readonly property color cardColor: Qt.alpha(Kirigami.Theme.textColor, cfg.cardOpacity / 100)
@@ -60,7 +61,7 @@ PlasmoidItem {
     Updater {
         id: updaterObj
         repo: root.cfg.updateRepo || "SIRIUS-B1T3/kglasscontrol"
-        currentVersion: (Plasmoid && Plasmoid.metaData && Plasmoid.metaData.version) ? Plasmoid.metaData.version : "3.15"
+        currentVersion: (Plasmoid && Plasmoid.metaData && Plasmoid.metaData.version) ? Plasmoid.metaData.version : "3.16"
         configStore: cfgStore
     }
     Timer {
@@ -184,9 +185,11 @@ PlasmoidItem {
         case "kdeconnect": {
             var ready = be.kdcDevices.filter(function (d) { return d.paired && d.reachable })
             var d0 = ready.length > 0 ? ready[0] : null
+            var kBadge = (d0 && d0.charge >= 0) ? ("%" + d0.charge) : ""
+            var kSub = d0 ? (d0.name + (ready.length > 1 ? " +" + (ready.length - 1) : ""))
+                          : (be.kdcDevices.length > 0 ? "Bağlı değil" : "Cihaz yok")
             return { label: "KDE Connect", icons: ["kdeconnect", "smartphone", "phone"], page: "kdeconnect", kcm: "kcm_kdeconnect", chevron: false,
-                     sub: d0 ? d0.name + (d0.charge >= 0 ? " · %" + d0.charge : "") : (be.kdcDevices.length > 0 ? "Bağlı değil" : "Cihaz yok"),
-                     active: ready.length > 0 }
+                     badge: kBadge, sub: kSub, active: ready.length > 0 }
         }
         case "airplane":
             return { label: "Uçak Modu", icons: ["flightmode-on", "network-flightmode-on", "airplane-mode", "flightmode-on-symbolic"], page: "", kcm: "", chevron: false,
@@ -275,12 +278,16 @@ PlasmoidItem {
         id: compact
         hoverEnabled: true
         acceptedButtons: Qt.LeftButton | Qt.MiddleButton
-        Layout.minimumWidth: row.implicitWidth + 12
-        Layout.preferredWidth: row.implicitWidth + 12
+        readonly property bool singleIconMode: root.cfg.panelCustomIcon !== ""
+        readonly property int squareSide: Math.max(Kirigami.Units.iconSizes.smallMedium, (height > 0 ? height : Kirigami.Units.iconSizes.medium))
+        Layout.minimumWidth: singleIconMode ? squareSide : Math.max(squareSide, row.implicitWidth + 12)
+        Layout.preferredWidth: singleIconMode ? squareSide : Math.max(squareSide, row.implicitWidth + 12)
+        Layout.maximumWidth: singleIconMode ? squareSide : Layout.preferredWidth
+        Layout.minimumHeight: Kirigami.Units.iconSizes.smallMedium
         Component.onCompleted: { root.compactItem = compact; root.popupAnchorItem = popupAnchor }
         onClicked: mouse => { if (mouse.button === Qt.MiddleButton) root.be.toggleMute(); else if (root.popupOpen) root.popupOpen = false
             else if (Date.now() - root.closedAt > 300) root.popupOpen = true }
-        onWheel: wheel => root.volTimerSet(Math.max(0, Math.min(1, root.be.volume + (wheel.angleDelta.y > 0 ? 0.05 : -0.05))))
+        onWheel: wheel => root.volTimerSet(Math.max(0, Math.min(root.maxVol, root.be.volume + (wheel.angleDelta.y > 0 ? 0.05 : -0.05))))
 
         // Wayland + X11 akıllı konum çıpası (PlasmaCore.Dialog.visualParent bunu okur)
         Item {
@@ -297,11 +304,11 @@ PlasmoidItem {
             scale: compact.pressed ? 0.90 : (compact.containsMouse ? 1.07 : 1.0)
             Behavior on scale { NumberAnimation { duration: root.dur(100) } }
             readonly property int isz: Math.max(12, Math.min(compact.height - 6, 18))
-            SysIcon { visible: root.cfg.panelCustomIcon !== ""; Layout.preferredWidth: row.isz; Layout.preferredHeight: row.isz; names: [root.cfg.panelCustomIcon] }
-            SysIcon { visible: root.cfg.panelCustomIcon === "" && root.cfg.panelWifi; Layout.preferredWidth: row.isz; Layout.preferredHeight: row.isz; names: P.wifiIcons(root.be.wifiOn, root.be.wifiSsid !== "", root.be.wifiSignal, root.be.ethOn) }
-            SysIcon { visible: root.cfg.panelCustomIcon === "" && root.cfg.panelBt; Layout.preferredWidth: row.isz; Layout.preferredHeight: row.isz; names: root.be.btOn ? ["network-bluetooth-activated", "network-bluetooth-activated-symbolic", "preferences-system-bluetooth", "bluetooth-active", "bluetooth"] : ["network-bluetooth-inactive-symbolic", "network-bluetooth", "preferences-system-bluetooth", "bluetooth-disabled", "bluetooth"] }
-            SysIcon { visible: root.cfg.panelCustomIcon === "" && root.cfg.panelVolume; Layout.preferredWidth: row.isz; Layout.preferredHeight: row.isz; names: P.volIcons(root.be.volume, root.be.muted) }
-            SysIcon { visible: root.cfg.panelCustomIcon === "" && root.cfg.panelBattery && root.be.batPct >= 0; Layout.preferredWidth: row.isz; Layout.preferredHeight: row.isz; names: P.batIcons(root.be.batPct, root.be.charging) }
+            SysIcon { visible: root.cfg.panelCustomIcon !== ""; rev: root.be.iconRev; Layout.preferredWidth: row.isz; Layout.preferredHeight: row.isz; names: [root.cfg.panelCustomIcon] }
+            SysIcon { visible: root.cfg.panelCustomIcon === "" && root.cfg.panelWifi; rev: root.be.iconRev; Layout.preferredWidth: row.isz; Layout.preferredHeight: row.isz; names: P.wifiIcons(root.be.wifiOn, root.be.wifiSsid !== "", root.be.wifiSignal, root.be.ethOn) }
+            SysIcon { visible: root.cfg.panelCustomIcon === "" && root.cfg.panelBt; rev: root.be.iconRev; Layout.preferredWidth: row.isz; Layout.preferredHeight: row.isz; names: root.be.btOn ? ["network-bluetooth-activated", "network-bluetooth-activated-symbolic", "preferences-system-bluetooth", "bluetooth-active", "bluetooth"] : ["network-bluetooth-inactive-symbolic", "network-bluetooth", "preferences-system-bluetooth", "bluetooth-disabled", "bluetooth"] }
+            SysIcon { visible: root.cfg.panelCustomIcon === "" && root.cfg.panelVolume; rev: root.be.iconRev; Layout.preferredWidth: row.isz; Layout.preferredHeight: row.isz; names: P.volIcons(root.be.volume, root.be.muted) }
+            SysIcon { visible: root.cfg.panelCustomIcon === "" && root.cfg.panelBattery && root.be.batPct >= 0; rev: root.be.iconRev; Layout.preferredWidth: row.isz; Layout.preferredHeight: row.isz; names: P.batIcons(root.be.batPct, root.be.charging) }
             QQC2.Label {
                 visible: root.cfg.panelCustomIcon === "" && root.cfg.panelBattery && root.cfg.panelBatteryText && root.be.batPct >= 0
                 text: root.be.batPct + "%"
@@ -447,5 +454,20 @@ PlasmoidItem {
     }
     Timer { id: armDeactivate; interval: 500; onTriggered: { if (root.ownDialog && root.popupOpen) { try { root.ownDialog.hideOnWindowDeactivate = true } catch (e) {} } } }
     Connections { target: root.cfg; function onBackgroundStyleChanged() { root.applyDialogProps() } }
+    Connections {
+        target: root.be
+        function onIconRevChanged() {
+            // Sistem ikon teması değiştiğinde tüm popup içeriğini yeniden oluşturarak bütün ikonları tazele
+            if (root.ownDialog && root.ownContent) {
+                var wasOpen = root.popupOpen
+                var oldContent = root.ownContent
+                var fresh = contentComp.createObject(root, { "app": root })
+                root.ownContent = fresh
+                root.ownDialog.mainItem = fresh
+                oldContent.destroy()
+                if (wasOpen) Qt.callLater(root.positionDialog)
+            }
+        }
+    }
     onCompactItemChanged: applyDialogProps()
 }

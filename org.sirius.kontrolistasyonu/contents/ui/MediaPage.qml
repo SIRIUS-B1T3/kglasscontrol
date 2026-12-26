@@ -49,7 +49,7 @@ Item {
                         color: Kirigami.Theme.highlightColor
                         Behavior on width { NumberAnimation { duration: app.dur(220); easing.type: Easing.OutCubic } }
                     }
-                    MouseArea { anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: page.be.mediaSel = tab.modelData.name }
+                    MouseArea { anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: page.be.selectPlayer(tab.modelData.name) }
                     PlasmaComponents3.ToolTip { text: tab.modelData.identity + (tab.modelData.status === "Playing" ? " — çalıyor" : ""); visible: ma2.containsMouse }
                     MouseArea { id: ma2; anchors.fill: parent; hoverEnabled: true; acceptedButtons: Qt.NoButton }
                 }
@@ -93,7 +93,7 @@ Item {
             opacity: 0.7
         }
 
-        // ilerleme
+        // ilerleme çubuğu (her zaman görünür)
         RowLayout {
             Layout.fillWidth: true
             spacing: 8
@@ -127,11 +127,20 @@ Item {
                 MouseArea {
                     id: pma
                     anchors.fill: parent
-                    enabled: page.be.mediaLen > 0 && page.be.mediaCanSeek
+                    enabled: (page.be.mediaLen > 0 && page.be.mediaCanSeek) || (page.be.mediaCanSeek && page.be.mediaPlayer !== "")
+                    cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
                     function frac(x) { return Math.max(0, Math.min(1, x / width)) }
-                    onPressed: mouse => { page.seeking = true; page.seekFrac = frac(mouse.x) }
-                    onPositionChanged: mouse => { if (pressed) page.seekFrac = frac(mouse.x) }
-                    onReleased: { page.localPos = page.seekFrac * page.be.mediaLen; page.be.mediaSeek(page.seekFrac); page.seeking = false }
+                    onPressed: mouse => { if (page.be.mediaLen > 0) { page.seeking = true; page.seekFrac = frac(mouse.x) } }
+                    onPositionChanged: mouse => { if (pressed && page.be.mediaLen > 0) page.seekFrac = frac(mouse.x) }
+                    onReleased: mouse => {
+                        if (page.be.mediaLen > 0) {
+                            page.localPos = page.seekFrac * page.be.mediaLen
+                            page.be.mediaSeek(page.seekFrac)
+                            page.seeking = false
+                        } else if (page.be.mediaCanSeek) {
+                            page.be.mediaSeekRelative(mouse.x >= width / 2 ? 10 : -10)
+                        }
+                    }
                 }
             }
             PlasmaComponents3.Label { text: "-" + P.fmtTimeUs(Math.max(0, page.be.mediaLen - (page.seeking ? page.seekFrac * page.be.mediaLen : page.localPos))); font.pixelSize: 11 }

@@ -11,22 +11,24 @@
     <entry name="tileShape" type="Int"><default>4</default></entry>
     <entry name="columns" type="Int"><default>3</default></entry>
     <entry name="cardRadius" type="Int"><default>22</default></entry>
-    <entry name="cardOpacity" type="Int"><default>8</default></entry>
+    <entry name="cardOpacity" type="Int"><default>10</default></entry>
     <entry name="glass" type="Bool"><default>true</default></entry>
     <entry name="popupMode" type="Int"><default>1</default></entry>
     <entry name="popupAlign" type="Int"><default>0</default></entry>
     <entry name="popupCorner" type="Int"><default>5</default></entry>
     <entry name="popupOffsetX" type="Int"><default>0</default></entry>
     <entry name="popupGap" type="Int"><default>10</default></entry>
-    <entry name="backgroundStyle" type="Int"><default>1</default></entry>
+    <entry name="backgroundStyle" type="Int"><default>0</default></entry>
     <entry name="glassTint" type="Int"><default>58</default></entry>
     <entry name="glassBlur" type="Int"><default>100</default></entry>
-    <entry name="panelOpacity" type="Int"><default>84</default></entry>
+    <entry name="panelOpacity" type="Int"><default>93</default></entry>
     <entry name="popupWidth" type="Int"><default>380</default></entry>
     <entry name="animations" type="Bool"><default>true</default></entry>
     <entry name="animSpeed" type="Int"><default>100</default></entry>
     <entry name="clickMode" type="Int"><default>0</default></entry>
     <entry name="showMedia" type="Bool"><default>true</default></entry>
+    <entry name="mediaBlurBg" type="Bool"><default>true</default></entry>
+    <entry name="panelMediaBlur" type="Bool"><default>false</default></entry>
     <entry name="showSliders" type="Bool"><default>true</default></entry>
     <entry name="showStats" type="Bool"><default>true</default></entry>
     <entry name="showHint" type="Bool"><default>true</default></entry>

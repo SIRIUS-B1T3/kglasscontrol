@@ -9,6 +9,7 @@ Item {
     property var iconNames: []
     property string label
     property string subLabel
+    property string badge: ""
     property bool active: false
     property bool hasPage: false
     property int order: 0
@@ -24,7 +25,8 @@ Item {
     signal clicked()
     signal altClicked()            // sağ tık / ok işareti
 
-    implicitHeight: pill ? 56 : (wide ? 62 : 96)
+    implicitHeight: pill ? 56 : (wide ? 58 : 96)
+    clip: wide
 
     // ── giriş animasyonu (kademeli) ──
     property bool entered: true
@@ -49,12 +51,16 @@ Item {
         id: bg
         visible: !tile.pill
         x: 0; y: 0
-        width: tile.wide ? tile.width - 6 : 58
+        width: tile.wide ? tile.width : 58
         height: tile.wide ? tile.height : 58
         anchors.horizontalCenter: tile.wide ? undefined : parent.horizontalCenter
-        radius: tile.wide ? Math.max(8, tile.cardRadius * 0.8) : Math.min(tile.shapeRadius, width / 2)
+        radius: tile.wide ? Math.min(height / 2, Math.max(12, tile.cardRadius * 0.75)) : Math.min(tile.shapeRadius, width / 2)
         color: tile.active ? Kirigami.Theme.highlightColor : tile.baseColor
-        scale: mouse.pressed ? 0.93 : (mouse.containsMouse ? 1.035 : 1)
+        border.width: tile.wide ? (tile.isDropTarget ? 2 : (tile.editing ? 1.5 : (app && app.glass ? 1 : 0))) : 0
+        border.color: tile.isDropTarget ? Kirigami.Theme.highlightColor
+                    : tile.editing ? Qt.alpha(Kirigami.Theme.highlightColor, 0.55)
+                    : (tile.active ? Qt.lighter(Kirigami.Theme.highlightColor, 1.25) : Qt.alpha(Kirigami.Theme.textColor, 0.1))
+        scale: mouse.pressed ? 0.95 : (mouse.containsMouse ? 1.02 : 1)
         Behavior on color { ColorAnimation { duration: app ? app.dur(200) : 0 } }
         Behavior on scale { NumberAnimation { duration: app ? app.dur(120) : 0; easing.type: Easing.OutBack } }
         gradient: Gradient {
@@ -87,8 +93,8 @@ Item {
     Item {
         id: iconBox
         visible: !tile.pill
-        width: 26; height: 26
-        x: tile.wide ? 14 : (tile.width - width) / 2
+        width: tile.wide ? 22 : 26; height: width
+        x: tile.wide ? 12 : (tile.width - width) / 2
         y: tile.wide ? (tile.height - height) / 2 : 16
         Kirigami.Theme.colorSet: tile.active ? Kirigami.Theme.Selection : Kirigami.Theme.Window
         Kirigami.Theme.inherit: false
@@ -102,11 +108,11 @@ Item {
     ColumnLayout {
         id: texts
         visible: !tile.pill
-        spacing: 0
-        x: tile.wide ? 54 : 0
-        y: tile.wide ? 0 : 62
-        width: tile.wide ? tile.width - 54 - 34 : tile.width
-        height: tile.wide ? tile.height : implicitHeight
+        spacing: tile.wide ? 1 : 0
+        x: tile.wide ? 42 : 0
+        y: tile.wide ? Math.max(4, (tile.height - implicitHeight) / 2) : 62
+        width: tile.wide ? Math.max(0, tile.width - 42 - (tile.hasPage ? 36 : 10)) : tile.width
+        clip: true
         QQC2.Label {
             Layout.fillWidth: true
             Layout.alignment: tile.wide ? Qt.AlignVCenter : Qt.AlignTop
@@ -120,14 +126,13 @@ Item {
         QQC2.Label {
             Layout.fillWidth: true
             horizontalAlignment: tile.wide ? Text.AlignLeft : Text.AlignHCenter
-            text: tile.subLabel
+            text: tile.badge !== "" ? (tile.badge + (tile.subLabel ? " · " + tile.subLabel : "")) : tile.subLabel
             visible: text.length > 0
             elide: Text.ElideRight
             font.pixelSize: 10
-            opacity: 0.65
+            opacity: 0.72
             color: tile.wide && tile.active ? Kirigami.Theme.highlightedTextColor : Kirigami.Theme.textColor
         }
-        Item { Layout.fillHeight: tile.wide }
     }
 
 
@@ -163,16 +168,26 @@ Item {
         ColumnLayout {
             anchors.centerIn: parent
             spacing: 1
-            Item {
+            RowLayout {
                 Layout.alignment: Qt.AlignHCenter
-                Layout.preferredWidth: 20; Layout.preferredHeight: 20
-                Kirigami.Theme.colorSet: tile.active ? Kirigami.Theme.Selection : Kirigami.Theme.Window
-                Kirigami.Theme.inherit: false
-                SysIcon { anchors.fill: parent; names: tile.iconNames }
+                spacing: 4
+                Item {
+                    Layout.preferredWidth: 19; Layout.preferredHeight: 19
+                    Kirigami.Theme.colorSet: tile.active ? Kirigami.Theme.Selection : Kirigami.Theme.Window
+                    Kirigami.Theme.inherit: false
+                    SysIcon { anchors.fill: parent; names: tile.iconNames }
+                }
+                QQC2.Label {
+                    visible: tile.badge !== ""
+                    text: tile.badge
+                    font.pixelSize: 11
+                    font.weight: Font.Bold
+                    color: tile.active ? Kirigami.Theme.highlightedTextColor : Kirigami.Theme.textColor
+                }
             }
             QQC2.Label {
                 Layout.alignment: Qt.AlignHCenter
-                Layout.maximumWidth: tile.width - (tile.hasPage ? 48 : 12)
+                Layout.maximumWidth: tile.width - (tile.hasPage ? 46 : 14)
                 text: tile.subLabel !== "" ? tile.subLabel : tile.label
                 elide: Text.ElideRight
                 font.pixelSize: 11
@@ -196,9 +211,9 @@ Item {
             SysIcon { anchors.fill: parent; names: ["go-next", "arrow-right", "go-next-symbolic"] }
         }
     }
-    QQC2.ToolTip.text: tile.label
-    QQC2.ToolTip.visible: tile.pill && mouse.containsMouse
-    QQC2.ToolTip.delay: 600
+    QQC2.ToolTip.text: tile.label + (tile.subLabel !== "" ? " — " + tile.subLabel : "") + (tile.badge !== "" ? " (" + tile.badge + ")" : "")
+    QQC2.ToolTip.visible: mouse.containsMouse && !tile.editing
+    QQC2.ToolTip.delay: 500
 
     DropArea {
         id: dropArea
@@ -264,7 +279,7 @@ Item {
         id: chev
         visible: tile.hasPage && !tile.pill
         width: 24; height: 24
-        x: tile.wide ? bg.width - width - 8 : bg.x + bg.width - width * 0.72
+        x: tile.wide ? tile.width - width - 8 : bg.x + bg.width - width * 0.72
         y: tile.wide ? (tile.height - height) / 2 : bg.y + bg.height - height * 0.72
         z: 5
         Rectangle {

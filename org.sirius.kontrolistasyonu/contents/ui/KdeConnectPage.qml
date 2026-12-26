@@ -31,7 +31,7 @@ Item {
             app: page.app
             title: "KDE Connect"
             onBack: app.page = ""
-            IconButton { app: page.app; flat: true; iconNames: ["configure", "settings-configure"]; onClicked: { app.popupOpen = false; page.be.openKcm("kcm_kdeconnect") } }
+            IconButton { app: page.app; flat: true; iconNames: ["configure", "settings-configure"]; onClicked: { app.popupOpen = false; page.be.openKdeConnect() } }
         }
         Kirigami.Separator { Layout.fillWidth: true }
 
@@ -68,38 +68,51 @@ Item {
                         ColumnLayout {
                             Layout.fillWidth: true
                             spacing: 0
-                            PlasmaComponents3.Label { Layout.fillWidth: true; text: row.modelData.name; elide: Text.ElideRight; font.weight: Font.DemiBold }
+                            PlasmaComponents3.Label { Layout.fillWidth: true; text: row.modelData.name; wrapMode: Text.Wrap; maximumLineCount: 2; elide: Text.ElideRight; font.weight: Font.DemiBold }
                             PlasmaComponents3.Label {
                                 text: !row.modelData.paired ? (row.modelData.reachable ? "Eşleşmemiş" : "Eşleşmemiş · erişilemiyor")
-                                      : (row.modelData.reachable ? "Bağlı" : "Erişilemiyor")
-                                font.pixelSize: 11; opacity: 0.7
+                                      : (row.modelData.reachable ? (row.modelData.charging ? "Bağlı · Şarj oluyor" : "Bağlı") : "Erişilemiyor")
+                                font.pixelSize: 11; opacity: 0.72
                             }
                         }
-                        RowLayout {
+                        Rectangle {
                             visible: row.modelData.charge >= 0 && row.modelData.reachable
-                            spacing: 4
-                            Item { Layout.preferredWidth: 18; Layout.preferredHeight: 18; SysIcon { anchors.fill: parent; names: P.batIcons(row.modelData.charge, row.modelData.charging) } }
-                            PlasmaComponents3.Label { text: "%" + row.modelData.charge; font.pixelSize: 12; font.weight: Font.DemiBold }
+                            radius: height / 2
+                            implicitHeight: 28
+                            implicitWidth: kBatRow.implicitWidth + 14
+                            color: row.modelData.charging
+                                   ? Qt.alpha(Kirigami.Theme.positiveTextColor, 0.22)
+                                   : (row.modelData.charge <= 15 ? Qt.alpha(Kirigami.Theme.negativeTextColor, 0.24) : Qt.alpha(Kirigami.Theme.textColor, 0.10))
+                            RowLayout {
+                                id: kBatRow
+                                anchors.centerIn: parent
+                                spacing: 4
+                                Item { Layout.preferredWidth: 16; Layout.preferredHeight: 16; SysIcon { anchors.fill: parent; names: P.batIcons(row.modelData.charge, row.modelData.charging) } }
+                                PlasmaComponents3.Label { text: "%" + row.modelData.charge; font.pixelSize: 12; font.weight: Font.Bold }
+                            }
                         }
                     }
-                    Flow {
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 5
+                        visible: row.ok
+                        ActionButton { Layout.fillWidth: true; implicitHeight: 28; leftPadding: 6; rightPadding: 6; text: "Ping"; QQC2.ToolTip.text: "Ping gönder"; QQC2.ToolTip.visible: hovered; iconNames: ["network-connect", "dialog-ok"]; onClicked: page.be.kdcRun(row.modelData.id, "--ping") }
+                        ActionButton { Layout.fillWidth: true; implicitHeight: 28; leftPadding: 6; rightPadding: 6; text: "Bul"; QQC2.ToolTip.text: "Telefonumu bul"; QQC2.ToolTip.visible: hovered; iconNames: ["notifications", "audio-volume-high"]; onClicked: page.be.kdcRun(row.modelData.id, "--ring") }
+                        ActionButton { Layout.fillWidth: true; implicitHeight: 28; leftPadding: 6; rightPadding: 6; text: "Dosya"; QQC2.ToolTip.text: "Dosya gönder"; QQC2.ToolTip.visible: hovered; iconNames: ["document-send", "mail-attachment", "document-open"]; onClicked: { page.shareTarget = row.modelData.id; fileDialog.open() } }
+                        ActionButton { Layout.fillWidth: true; implicitHeight: 28; leftPadding: 6; rightPadding: 6; text: "Pano"; QQC2.ToolTip.text: "Panoyu gönder"; QQC2.ToolTip.visible: hovered; iconNames: ["edit-paste", "klipper"]; onClicked: page.be.kdcRun(row.modelData.id, "--send-clipboard") }
+                    }
+                    RowLayout {
                         Layout.fillWidth: true
                         spacing: 6
-                        visible: row.ok
-                        ActionButton { text: "Ping"; iconNames: ["network-connect", "dialog-ok"]; onClicked: page.be.kdcRun(row.modelData.id, "--ping") }
-                        ActionButton { text: "Telefonumu bul"; iconNames: ["notifications", "audio-volume-high"]; onClicked: page.be.kdcRun(row.modelData.id, "--ring") }
-                        ActionButton { text: "Dosya gönder"; iconNames: ["document-send", "mail-attachment", "document-open"]; onClicked: { page.shareTarget = row.modelData.id; fileDialog.open() } }
-                        ActionButton { text: "Panoyu gönder"; iconNames: ["edit-paste", "klipper"]; onClicked: page.be.kdcRun(row.modelData.id, "--send-clipboard") }
-                    }
-                    RowLayout {
-                        spacing: 6
                         visible: !row.modelData.paired && row.modelData.reachable
-                        ActionButton { text: "Eşleştir"; highlighted: true; iconNames: ["link", "dialog-ok-apply"]; onClicked: page.be.kdcRun(row.modelData.id, "--pair") }
+                        ActionButton { implicitHeight: 28; leftPadding: 12; rightPadding: 12; text: "Eşleştir"; highlighted: true; iconNames: ["link", "dialog-ok-apply"]; onClicked: page.be.kdcRun(row.modelData.id, "--pair") }
                     }
                     RowLayout {
+                        Layout.fillWidth: true
                         spacing: 6
                         visible: row.modelData.paired
-                        ActionButton { flat: true; text: "Eşleşmeyi kaldır"; iconNames: ["network-disconnect", "edit-delete"]; onClicked: page.be.kdcRun(row.modelData.id, "--unpair") }
+                        Item { Layout.fillWidth: true }
+                        ActionButton { flat: true; implicitHeight: 26; leftPadding: 10; rightPadding: 10; text: "Eşleşmeyi kaldır"; iconNames: ["network-disconnect", "edit-delete"]; onClicked: page.be.kdcRun(row.modelData.id, "--unpair") }
                     }
                 }
             }
@@ -113,7 +126,7 @@ Item {
                     text: page.be.kdcPresent ? "Cihaz bulunamadı\nTelefonda KDE Connect uygulamasını aç" : "KDE Connect kurulu değil"
                     opacity: 0.65
                 }
-                ActionButton { Layout.alignment: Qt.AlignHCenter; visible: page.be.kdcPresent; text: "KDE Connect ayarları"; iconNames: ["kdeconnect", "configure"]; onClicked: { app.popupOpen = false; page.be.openKcm("kcm_kdeconnect") } }
+                ActionButton { Layout.alignment: Qt.AlignHCenter; visible: page.be.kdcPresent; text: "KDE Connect'i aç"; iconNames: ["kdeconnect", "configure"]; onClicked: { app.popupOpen = false; page.be.openKdeConnect() } }
             }
         }
     }

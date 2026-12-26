@@ -2,19 +2,26 @@ import QtQuick
 import org.kde.kirigami as Kirigami
 
 // Tek bir Kirigami.Icon ile aday ikon listesini sırayla dener.
-// opacity: 0 gizli yoklama kullanmadığı için Qt Quick ikonu her zaman anında boyar ve doğrular;
-// Breeze, Breeze Dark, Win11, Papirus, Adwaita gibi tüm ikon temalarında boş ikon bırakmaz.
+// Hem JS Array hem Qt QVariantList/QStringList (Repeater modelData) destekler.
+// Yalnızca Kirigami.Icon.Error (status === 3) döndüğünde bir sonraki adaya geçer.
 Item {
     id: root
     property var names: []
     property string fallbackIcon: ""
+    property int rev: 0
     implicitWidth: 22
     implicitHeight: 22
 
     readonly property var cleanNames: {
         var out = []
-        if (!Array.isArray(names)) return out
-        for (var i = 0; i < names.length; ++i) {
+        if (!names) return out
+        if (typeof names === "string") {
+            var single = names.trim()
+            return single !== "" ? [single] : out
+        }
+        var len = names.length
+        if (typeof len !== "number" || len <= 0) return out
+        for (var i = 0; i < len; ++i) {
             var s = String(names[i] || "").trim()
             if (s !== "" && out.indexOf(s) < 0) out.push(s)
         }
@@ -22,25 +29,27 @@ Item {
     }
 
     property int tryIdx: 0
-    readonly property string namesKey: cleanNames.join("|")
-    onNamesKeyChanged: tryIdx = 0
-
-    function tryNext() {
-        if (!ic.valid && ic.status !== Kirigami.Icon.Loading && tryIdx + 1 < cleanNames.length) {
-            tryIdx = tryIdx + 1
-        }
+    property bool _resetting: false
+    readonly property string namesKey: cleanNames.join("|") + "#" + rev
+    onNamesKeyChanged: {
+        tryIdx = 0
+        _resetting = true
+        Qt.callLater(function () { root._resetting = false })
     }
 
     Kirigami.Icon {
         id: ic
         anchors.fill: parent
-        source: (root.tryIdx >= 0 && root.tryIdx < root.cleanNames.length)
-                ? root.cleanNames[root.tryIdx]
-                : root.fallbackIcon
+        source: root._resetting ? ""
+                : ((root.tryIdx >= 0 && root.tryIdx < root.cleanNames.length)
+                   ? root.cleanNames[root.tryIdx]
+                   : root.fallbackIcon)
         fallback: (root.tryIdx >= root.cleanNames.length - 1) ? root.fallbackIcon : ""
         roundToIconSize: false
-        onValidChanged: Qt.callLater(root.tryNext)
-        onStatusChanged: Qt.callLater(root.tryNext)
-        Component.onCompleted: Qt.callLater(root.tryNext)
+        onStatusChanged: {
+            if (!root._resetting && status === Kirigami.Icon.Error && root.tryIdx + 1 < root.cleanNames.length) {
+                root.tryIdx = root.tryIdx + 1
+            }
+        }
     }
 }

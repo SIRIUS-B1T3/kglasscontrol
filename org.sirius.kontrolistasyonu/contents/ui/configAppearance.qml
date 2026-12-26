@@ -11,6 +11,10 @@ KCM.SimpleKCM {
     property alias cfg_cardRadius: radiusSlider.value
     property alias cfg_cardOpacity: opacitySlider.value
     property alias cfg_glass: glassCheck.checked
+    property alias cfg_mediaBlurBg: mediaBlurCheck.checked
+    property alias cfg_panelMediaBlur: panelMediaBlurCheck.checked
+    property bool cfg_mediaBlurBgDefault
+    property bool cfg_panelMediaBlurDefault
     property alias cfg_backgroundStyle: bgBox.currentIndex
     property alias cfg_popupMode: popupBox.currentIndex
     property int cfg_popupModeDefault
@@ -60,6 +64,8 @@ KCM.SimpleKCM {
             QQC2.Label { text: "%" + opacitySlider.value }
         }
         QQC2.CheckBox { id: glassCheck; Kirigami.FormData.label: "Cam efekti:"; text: "İnce kenarlık ve ışık degradesi" }
+        QQC2.CheckBox { id: mediaBlurCheck; Kirigami.FormData.label: "Albüm kapağı bulanıklığı:"; text: "Medya kartlarında albüm kapağını bulanık arka plan yap (tüm düzenler)" }
+        QQC2.CheckBox { id: panelMediaBlurCheck; text: "Çalan albüm kapağını tüm kontrol paneli arka planına uygula" }
 
         Item { Kirigami.FormData.isSection: true; Kirigami.FormData.label: "Açılır pencere ve konum" }
         QQC2.ComboBox {
@@ -131,7 +137,7 @@ KCM.SimpleKCM {
         QQC2.ComboBox {
             id: bgBox
             Kirigami.FormData.label: "Panel arka planı:"
-            model: ["Plasma teması (KWin blur'ü, temaya bağlı)", "Saydam cam kart (çerçevesiz, alttaki pencere görünür) — önerilen", "Duvar kâğıdı camı (sadece masaüstü duvar kâğıdını bulanıklaştırır)"]
+            model: ["Gerçek KWin bulanıklığı (canlı arka plan blur + gölge) — önerilen", "Çerçevesiz saydam kart (ekstra yuvarlak köşe, gölgeli)", "Duvar kâğıdı camı (sadece masaüstü duvar kâğıdını bulanıklaştırır)"]
         }
         RowLayout {
             Kirigami.FormData.label: "Özel kart opaklığı:"
