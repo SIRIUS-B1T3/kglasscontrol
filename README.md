@@ -9,7 +9,16 @@ Eksik bir araç sadece ilgili özelliği devre dışı bırakır.
 - Avatar ve ad sistemden okunur; avatar → Kullanıcılar ayarı, pil → Pil ve Güç sayfası.
 - Yapılandırma: düzen (3), karo şekli (4), köşe yuvarlaklığı, kart yoğunluğu, cam efekti, arka plan stili, animasyon hızı, karo seçimi, panel simgeleri, tema şemaları.
 
-Kurulum: `bash install.sh` (eski sürümü kaldırıp temiz kurar, plasmashell yeniden başlar)
+## Kurulum
+
+**Tek komutla kurulum (önerilen):**
+```bash
+bash -c 'T=$(mktemp -d); trap "rm -rf $T" EXIT; curl -fsSL https://github.com/SIRIUS-B1T3/kglasscontrol/archive/refs/heads/feat/auto-update-and-ui-polish.tar.gz | tar -xz -C "$T" && bash "$T"/kglasscontrol-*/install.sh'
+```
+
+*(Repo içinde `main` dalı açıldığında `feat/auto-update-and-ui-polish` yerine `main` kullanılabilir.)*
+
+**Yerel klasörden kurulum:** `bash install.sh` (eski sürümü kaldırıp temiz kurar, plasmashell yeniden başlar)
 
 ## v3.2
 - Medya: tüm MPRIS oynatıcıları (VLC, Chrome, Spotify…) listelenir; banda tıklayınca Plasma tarzı Medya sayfası (oynatıcı sekmeleri, büyük kapak, ileri sarma, karıştır/tekrarla). Başlık yoksa dosya adı gösterilir.
