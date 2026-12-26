@@ -177,13 +177,14 @@ Item {
             "PKG=$(dirname \"$META\")",
             "kpackagetool6 -t Plasma/Applet -u \"$PKG\" >/dev/null 2>&1 || { kpackagetool6 -t Plasma/Applet -r org.sirius.kontrolistasyonu >/dev/null 2>&1 || true; rm -rf \"$CUR\"; kpackagetool6 -t Plasma/Applet -i \"$PKG\"; }",
             "echo 'UPDATE_OK'",
-            "(sleep 1 && (systemctl --user restart plasma-plasmashell >/dev/null 2>&1 || { kquitapp6 plasmashell >/dev/null 2>&1; sleep 1; kstart plasmashell >/dev/null 2>&1 & })) &"
+            "if command -v systemd-run >/dev/null 2>&1; then systemd-run --user --no-block /bin/sh -c 'sleep 1; systemctl --user restart plasma-plasmashell || (kquitapp6 plasmashell; sleep 1; nohup plasmashell >/dev/null 2>&1 &)' </dev/null >/dev/null 2>&1; else setsid -f /bin/sh -c 'sleep 1; kquitapp6 plasmashell; sleep 1; nohup plasmashell >/dev/null 2>&1 &' </dev/null >/dev/null 2>&1; fi"
         ].join("\n")
 
         run("bash -c " + shq(script), function (out, err, code) {
             installing = false
             refreshBackups()
             if (code === 0 && out.indexOf("UPDATE_OK") >= 0) {
+                currentVersion = rel.version
                 statusText = rel.tag + " kuruldu! Plasma yenileniyor…"
                 updateAvailable = false
             } else {
@@ -207,12 +208,13 @@ Item {
             "if [ ! -f \"$SRC/metadata.json\" ]; then echo 'NO_BACKUP' >&2; exit 2; fi",
             "kpackagetool6 -t Plasma/Applet -u \"$SRC\" >/dev/null 2>&1 || { kpackagetool6 -t Plasma/Applet -r org.sirius.kontrolistasyonu >/dev/null 2>&1 || true; rm -rf \"$CUR\"; kpackagetool6 -t Plasma/Applet -i \"$SRC\"; }",
             "echo 'RESTORE_OK'",
-            "(sleep 1 && (systemctl --user restart plasma-plasmashell >/dev/null 2>&1 || { kquitapp6 plasmashell >/dev/null 2>&1; sleep 1; kstart plasmashell >/dev/null 2>&1 & })) &"
+            "if command -v systemd-run >/dev/null 2>&1; then systemd-run --user --no-block /bin/sh -c 'sleep 1; systemctl --user restart plasma-plasmashell || (kquitapp6 plasmashell; sleep 1; nohup plasmashell >/dev/null 2>&1 &)' </dev/null >/dev/null 2>&1; else setsid -f /bin/sh -c 'sleep 1; kquitapp6 plasmashell; sleep 1; nohup plasmashell >/dev/null 2>&1 &' </dev/null >/dev/null 2>&1; fi"
         ].join("\n")
 
         run("bash -c " + shq(script), function (out, err, code) {
             installing = false
             if (code === 0 && out.indexOf("RESTORE_OK") >= 0) {
+                currentVersion = ver
                 statusText = "v" + ver + " geri yüklendi! Plasma yenileniyor…"
             } else {
                 errorText = "Geri yükleme başarısız: " + (err.trim() || ("hata kodu " + code))
