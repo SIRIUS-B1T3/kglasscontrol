@@ -17,11 +17,11 @@
     <entry name="popupAlign" type="Int"><default>0</default></entry>
     <entry name="popupCorner" type="Int"><default>5</default></entry>
     <entry name="popupOffsetX" type="Int"><default>0</default></entry>
-    <entry name="popupGap" type="Int"><default>10</default></entry>
-    <entry name="backgroundStyle" type="Int"><default>0</default></entry>
+    <entry name="popupGap" type="Int"><default>0</default></entry>
+    <entry name="backgroundStyle" type="Int"><default>1</default></entry>
     <entry name="glassTint" type="Int"><default>58</default></entry>
     <entry name="glassBlur" type="Int"><default>100</default></entry>
-    <entry name="panelOpacity" type="Int"><default>93</default></entry>
+    <entry name="panelOpacity" type="Int"><default>98</default></entry>
     <entry name="popupWidth" type="Int"><default>380</default></entry>
     <entry name="animations" type="Bool"><default>true</default></entry>
     <entry name="animSpeed" type="Int"><default>100</default></entry>

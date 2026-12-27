@@ -8,7 +8,7 @@
         "Id": "org.sirius.kontrolistasyonu",
         "License": "GPL-3.0+",
         "Name": "Kontrol İstasyonu",
-        "Version": "3.21",
+        "Version": "3.22",
         "Website": ""
     },
     "X-Plasma-API-Minimum-Version": "6.0"
