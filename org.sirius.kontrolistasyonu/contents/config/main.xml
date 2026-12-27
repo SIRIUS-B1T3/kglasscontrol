@@ -47,6 +47,7 @@
     <entry name="updateRepo" type="String"><default>SIRIUS-B1T3/kglasscontrol</default></entry>
     <entry name="autoCheckUpdates" type="Bool"><default>true</default></entry>
     <entry name="autoInstallUpdates" type="Bool"><default>false</default></entry>
+    <entry name="createBackup" type="Bool"><default>false</default></entry>
     <entry name="dismissedVersion" type="String"><default></default></entry>
   </group>
 </kcfg>

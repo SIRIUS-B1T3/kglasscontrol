@@ -21,7 +21,7 @@ Item {
         "showHint", "hiddenTiles", "tileOrder", "customTiles", "extraTiles",
         "raiseMaxVolume", "volumeFeedback", "panelCustomIcon", "panelWifi", "panelBt", "panelVolume",
         "panelBattery", "panelBatteryText", "updateRepo", "autoCheckUpdates",
-        "autoInstallUpdates", "dismissedVersion"
+        "autoInstallUpdates", "createBackup", "dismissedVersion"
     ]
 
     function shq(s) { return "'" + String(s || "").replace(/'/g, "'\\''") + "'" }

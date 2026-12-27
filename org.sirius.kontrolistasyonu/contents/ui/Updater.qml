@@ -7,7 +7,10 @@ Item {
     visible: false
 
     property string repo: "SIRIUS-B1T3/kglasscontrol"
-    property string currentVersion: "3.22"
+    property string currentVersion: "3.23"
+    property bool createBackup: false
+    property string backupDir: "~/.local/share/kglasscontrol/backups"
+    property string backupsTotalSize: ""
     property var configStore: null
     property bool checking: false
     property bool installing: false
@@ -72,16 +75,49 @@ Item {
     }
 
     function refreshBackups() {
-        var cmd = "B=\"$HOME/.local/share/kglasscontrol/backups\"; if [ -d \"$B\" ]; then ls -1 \"$B\" 2>/dev/null | sort -Vr; fi"
+        var cmd = "B=\"$HOME/.local/share/kglasscontrol/backups\"; "
+                + "if [ -d \"$B\" ]; then "
+                + "echo \"##total=$(du -sh \"$B\" 2>/dev/null | awk '{print $1}')\"; "
+                + "for d in \"$B\"/*/; do [ -d \"$d\" ] || continue; "
+                + "n=$(basename \"$d\"); s=$(du -sh \"$d\" 2>/dev/null | awk '{print $1}'); "
+                + "echo \"$n|$s\"; done | sort -Vr; fi"
         run(cmd, function (out) {
             var arr = []
+            var tot = ""
             var lines = out.trim().split("\n")
             for (var i = 0; i < lines.length; i++) {
-                var v = lines[i].trim()
-                if (v !== "") arr.push({ version: v })
+                var l = lines[i].trim()
+                if (l.indexOf("##total=") === 0) { tot = l.substring(8).trim(); continue }
+                if (l !== "") {
+                    var p = l.split("|")
+                    arr.push({ version: p[0], size: p.length > 1 ? p[1] : "" })
+                }
             }
+            backupsTotalSize = arr.length > 0 ? tot : ""
             localBackups = arr
         })
+    }
+
+    function deleteBackup(ver) {
+        if (!ver || installing) return
+        var safeVer = String(ver).replace(/[^A-Za-z0-9._-]/g, "_")
+        if (!safeVer || safeVer === "." || safeVer === "..") return
+        run("rm -rf \"$HOME/.local/share/kglasscontrol/backups/" + safeVer + "\" && echo OK", function () {
+            statusText = "v" + ver + " yedeği silindi."
+            refreshBackups()
+        })
+    }
+
+    function deleteAllBackups() {
+        if (installing) return
+        run("rm -rf \"$HOME/.local/share/kglasscontrol/backups\" && echo OK", function () {
+            statusText = "Tüm yerel yedekler silindi."
+            refreshBackups()
+        })
+    }
+
+    function openBackupDir() {
+        run("mkdir -p \"$HOME/.local/share/kglasscontrol/backups\" && nohup setsid xdg-open \"$HOME/.local/share/kglasscontrol/backups\" >/dev/null 2>&1 &")
     }
 
     function restartPlasma() {
@@ -201,8 +237,11 @@ Item {
         var script = [
             "set -e",
             "CUR=\"$HOME/.local/share/plasma/plasmoids/org.sirius.kontrolistasyonu\"",
-            "BDIR=\"$HOME/.local/share/kglasscontrol/backups/" + curVer + "\"",
-            "if [ -d \"$CUR\" ] && [ ! -d \"$BDIR\" ]; then mkdir -p \"$BDIR\"; cp -a \"$CUR/.\" \"$BDIR/\"; fi",
+            createBackup
+                ? ("BROOT=\"$HOME/.local/share/kglasscontrol/backups\"; BDIR=\"$BROOT/" + curVer + "\"; "
+                   + "if [ -d \"$CUR\" ] && [ ! -d \"$BDIR\" ]; then mkdir -p \"$BDIR\"; cp -a \"$CUR/.\" \"$BDIR/\"; fi; "
+                   + "ls -1 \"$BROOT\" 2>/dev/null | sort -Vr | tail -n +4 | while read -r old; do [ -n \"$old\" ] && rm -rf \"$BROOT/$old\"; done")
+                : ":",
             "TMP=$(mktemp -d)",
             "trap 'rm -rf \"$TMP\"' EXIT",
             "ARCH=\"$TMP/pkg\"",

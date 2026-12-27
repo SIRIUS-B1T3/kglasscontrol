@@ -11,14 +11,17 @@ KCM.SimpleKCM {
     property alias cfg_updateRepo: repoField.text
     property alias cfg_autoCheckUpdates: autoCheckBox.checked
     property alias cfg_autoInstallUpdates: autoInstallBox.checked
+    property alias cfg_createBackup: backupBox.checked
     property string cfg_updateRepoDefault
     property bool cfg_autoCheckUpdatesDefault
     property bool cfg_autoInstallUpdatesDefault
+    property bool cfg_createBackupDefault
 
     Updater {
         id: updater
         repo: repoField.text || "SIRIUS-B1T3/kglasscontrol"
-        currentVersion: (Plasmoid && Plasmoid.metaData && Plasmoid.metaData.version) ? Plasmoid.metaData.version : "3.22"
+        currentVersion: (Plasmoid && Plasmoid.metaData && Plasmoid.metaData.version) ? Plasmoid.metaData.version : "3.23"
+        createBackup: backupBox.checked
     }
 
     Component.onCompleted: {
@@ -105,6 +108,11 @@ KCM.SimpleKCM {
                 Kirigami.FormData.label: "Otomatik kurulum:"
                 text: "Yeni sürüm bulunduğunda sormadan otomatik güncelle"
                 enabled: autoCheckBox.checked
+            }
+            QQC2.CheckBox {
+                id: backupBox
+                Kirigami.FormData.label: "Yerel yedek:"
+                text: "Güncellemeden önce çevrimdışı yerel yedek oluştur (en fazla 3 sürüm)"
             }
             GlassTextField {
                 id: repoField
@@ -196,10 +204,42 @@ KCM.SimpleKCM {
         }
 
         // ── Yerel Yedekler (Çevrimdışı Geri Alma) ──
-        QQC2.Label {
+        RowLayout {
             visible: updater.localBackups.length > 0
-            text: "Yerel Yedekler (Çevrimdışı Geri Alma)"
-            font.bold: true
+            Layout.fillWidth: true
+            Layout.maximumWidth: Kirigami.Units.gridUnit * 32
+            spacing: 8
+
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: 2
+                QQC2.Label {
+                    text: "Yerel Yedekler" + (updater.backupsTotalSize !== "" ? " (" + updater.backupsTotalSize + ")" : "")
+                    font.bold: true
+                }
+                QQC2.Label {
+                    text: "Konum: " + updater.backupDir
+                    opacity: 0.65
+                    font.pixelSize: 11
+                    elide: Text.ElideMiddle
+                    Layout.fillWidth: true
+                }
+            }
+
+            ActionButton {
+                text: "Klasörü Aç"
+                flat: true
+                iconNames: ["folder-open", "document-open-folder"]
+                onClicked: updater.openBackupDir()
+            }
+
+            ActionButton {
+                text: "Tümünü Sil"
+                flat: true
+                iconNames: ["edit-delete", "trash-empty"]
+                enabled: !updater.installing
+                onClicked: updater.deleteAllBackups()
+            }
         }
 
         Repeater {
@@ -211,17 +251,33 @@ KCM.SimpleKCM {
                 Layout.maximumWidth: Kirigami.Units.gridUnit * 32
 
                 contentItem: RowLayout {
-                    spacing: 12
-                    QQC2.Label {
-                        text: "Yedek Sürüm: v" + bakCard.modelData.version
-                        font.bold: true
+                    spacing: 10
+                    ColumnLayout {
                         Layout.fillWidth: true
+                        spacing: 1
+                        QQC2.Label {
+                            text: "Yedek Sürüm: v" + bakCard.modelData.version
+                            font.bold: true
+                        }
+                        QQC2.Label {
+                            visible: (bakCard.modelData.size || "") !== ""
+                            text: "Boyut: " + bakCard.modelData.size
+                            opacity: 0.65
+                            font.pixelSize: 11
+                        }
                     }
                     ActionButton {
                         text: "Geri Yükle"
                         iconNames: ["edit-undo"]
                         enabled: !updater.installing
                         onClicked: updater.restoreBackup(bakCard.modelData.version)
+                    }
+                    ActionButton {
+                        text: "Sil"
+                        flat: true
+                        iconNames: ["edit-delete", "list-remove"]
+                        enabled: !updater.installing
+                        onClicked: updater.deleteBackup(bakCard.modelData.version)
                     }
                 }
             }
