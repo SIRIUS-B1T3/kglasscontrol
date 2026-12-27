@@ -142,7 +142,9 @@ echo "eth=$(nmcli -t -f TYPE,STATE dev 2>/dev/null | grep -c '^ethernet:connecte
 echo "bt=$(bluetoothctl show 2>/dev/null | awk '/Powered:/{print $2}')"
 echo "btdev=$(bluetoothctl devices Connected 2>/dev/null | grep '^Device' | head -1 | cut -d' ' -f3-)"
 echo "tlp=$(systemctl is-active tlp 2>/dev/null)"
-echo "night=$(kreadconfig6 --file kwinrc --group NightColor --key Active)"
+nl=$(gdbus call --session --dest org.kde.KWin.NightLight --object-path /org/kde/KWin/NightLight --method org.freedesktop.DBus.Properties.Get org.kde.KWin.NightLight enabled 2>/dev/null | grep -oE 'true|false' | head -1)
+if [ -z "$nl" ]; then nl=$(kreadconfig6 --file kwinrc --group NightColor --key Active 2>/dev/null); fi
+echo "night=$nl"
 echo "ictheme=$(kreadconfig6 --file kdeglobals --group Icons --key Theme 2>/dev/null)"
 echo "caf=$(pgrep -f '[s]leep 31536000' >/dev/null && echo 1 || echo 0)"
 p=$(gdbus call --system --dest net.hadess.PowerProfiles --object-path /net/hadess/PowerProfiles --method org.freedesktop.DBus.Properties.Get net.hadess.PowerProfiles ActiveProfile 2>/dev/null || gdbus call --system --dest org.freedesktop.UPower.PowerProfiles --object-path /org/freedesktop/UPower/PowerProfiles --method org.freedesktop.DBus.Properties.Get org.freedesktop.UPower.PowerProfiles ActiveProfile 2>/dev/null)
@@ -583,8 +585,10 @@ if [ -n "$kb" ]; then echo "kb=$kb|$km"; fi`
     }
     function toggleNight() {
         nightOn = !nightOn
-        runLater("kwriteconfig6 --file kwinrc --group NightColor --key Active " + (nightOn ? "true" : "false")
-                 + "; gdbus call --session --dest org.kde.KWin --object-path /KWin --method org.kde.KWin.reconfigure")
+        var v = nightOn ? "true" : "false"
+        runLater("if [ \"$(kreadconfig6 --file kwinrc --group NightColor --key Active 2>/dev/null)\" = \"" + v + "\" ]; then "
+                 + "kwriteconfig6 --file kwinrc --group NightColor --key Active --delete; fi; "
+                 + "kwriteconfig6 --file kwinrc --group NightColor --key Active --type bool --notify " + v)
     }
     function toggleTheme() { runLater("plasma-apply-colorscheme " + q(darkTheme ? lightScheme : darkScheme)) }
     function toggleCaffeine() {
