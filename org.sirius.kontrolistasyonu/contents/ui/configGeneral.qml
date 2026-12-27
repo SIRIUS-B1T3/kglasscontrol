@@ -25,40 +25,76 @@ KCM.SimpleKCM {
         }
     }
 
-    Kirigami.FormLayout {
-        GlassTextField { id: darkField; Kirigami.FormData.label: "Koyu renk şeması:"; placeholderText: "BreezeDark" }
-        GlassTextField { id: lightField; Kirigami.FormData.label: "Açık renk şeması:"; placeholderText: "BreezeLight" }
-        QQC2.Label {
-            Layout.maximumWidth: Kirigami.Units.gridUnit * 24
-            wrapMode: Text.WordWrap
-            opacity: 0.65
-            text: "Koyu Tema karosu bu iki şema arasında geçiş yapar. Adları görmek için terminalde: plasma-apply-colorscheme --list-schemes"
-        }
-        QQC2.SpinBox { id: pollSpin; Kirigami.FormData.label: "Yenileme aralığı (ms):"; from: 500; to: 10000; stepSize: 250 }
+    ColumnLayout {
+        spacing: Kirigami.Units.largeSpacing
 
-        Item { Kirigami.FormData.isSection: true; Kirigami.FormData.label: "Küresel Ayar Dosyası" }
-        QQC2.Label {
-            Kirigami.FormData.label: "Konum:"
-            text: "~/.config/kglasscontrol/config.json"
-            opacity: 0.8
+        ConfigSearchBar {
+            id: searchBar
+            currentTab: "Tema ve Sistem"
+            Layout.fillWidth: true
+            Layout.maximumWidth: Kirigami.Units.gridUnit * 32
         }
-        QQC2.Label {
-            Layout.maximumWidth: Kirigami.Units.gridUnit * 24
-            wrapMode: Text.WordWrap
-            opacity: 0.65
-            text: "Tüm ayarların bu dosyada saklanır; güncellemelerde, eski sürüme dönüşlerde veya widget'ı başka panele taşıdığında ayarların korunur."
-        }
-        ActionButton {
-            text: "Küresel ayar dosyasını sıfırla"
-            iconNames: ["edit-delete", "edit-undo"]
-            onClicked: exec.connectSource("rm -f \"$HOME/.config/kglasscontrol/config.json\"")
-        }
-        QQC2.Label {
-            visible: genPage.resetNotice !== ""
-            text: genPage.resetNotice
-            color: Kirigami.Theme.positiveTextColor
-            wrapMode: Text.WordWrap
-            Layout.maximumWidth: Kirigami.Units.gridUnit * 24
+
+        Kirigami.FormLayout {
+            Layout.fillWidth: true
+
+            GlassTextField {
+                id: darkField
+                Kirigami.FormData.label: "Koyu renk şeması:"
+                visible: searchBar.matches("koyu renk semasi tema dark breeze")
+                placeholderText: "BreezeDark"
+            }
+            GlassTextField {
+                id: lightField
+                Kirigami.FormData.label: "Açık renk şeması:"
+                visible: searchBar.matches("acik renk semasi tema light breeze")
+                placeholderText: "BreezeLight"
+            }
+            QQC2.Label {
+                Layout.maximumWidth: Kirigami.Units.gridUnit * 24
+                visible: searchBar.matches("koyu acik renk semasi tema")
+                wrapMode: Text.WordWrap
+                opacity: 0.65
+                text: "Koyu Tema karosu bu iki şema arasında geçiş yapar. Adları görmek için terminalde: plasma-apply-colorscheme --list-schemes"
+            }
+            QQC2.SpinBox {
+                id: pollSpin
+                Kirigami.FormData.label: "Yenileme aralığı (ms):"
+                visible: searchBar.matches("yenileme araligi poll ms sure")
+                from: 500; to: 10000; stepSize: 250
+            }
+
+            Item {
+                Kirigami.FormData.isSection: true
+                Kirigami.FormData.label: "Küresel Ayar Dosyası"
+                visible: searchBar.matches("kuresel ayar dosyasi config json konum sifirla")
+            }
+            QQC2.Label {
+                Kirigami.FormData.label: "Konum:"
+                visible: searchBar.matches("kuresel ayar dosyasi config json konum")
+                text: "~/.config/kglasscontrol/config.json"
+                opacity: 0.8
+            }
+            QQC2.Label {
+                Layout.maximumWidth: Kirigami.Units.gridUnit * 24
+                visible: searchBar.matches("kuresel ayar dosyasi config json")
+                wrapMode: Text.WordWrap
+                opacity: 0.65
+                text: "Tüm ayarların bu dosyada saklanır; güncellemelerde, eski sürüme dönüşlerde veya widget'ı başka panele taşıdığında ayarların korunur."
+            }
+            ActionButton {
+                text: "Küresel ayar dosyasını sıfırla"
+                iconNames: ["edit-delete", "edit-undo"]
+                visible: searchBar.matches("kuresel ayar dosyasi config json sifirla sil")
+                onClicked: exec.connectSource("rm -f \"$HOME/.config/kglasscontrol/config.json\"")
+            }
+            QQC2.Label {
+                visible: genPage.resetNotice !== ""
+                text: genPage.resetNotice
+                color: Kirigami.Theme.positiveTextColor
+                wrapMode: Text.WordWrap
+                Layout.maximumWidth: Kirigami.Units.gridUnit * 24
+            }
         }
     }
 }

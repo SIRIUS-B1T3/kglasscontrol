@@ -20,7 +20,7 @@ KCM.SimpleKCM {
     Updater {
         id: updater
         repo: repoField.text || "SIRIUS-B1T3/kglasscontrol"
-        currentVersion: (Plasmoid && Plasmoid.metaData && Plasmoid.metaData.version) ? Plasmoid.metaData.version : "3.23"
+        currentVersion: (Plasmoid && Plasmoid.metaData && Plasmoid.metaData.version) ? Plasmoid.metaData.version : "3.24"
         createBackup: backupBox.checked
     }
 
@@ -32,8 +32,16 @@ KCM.SimpleKCM {
     ColumnLayout {
         spacing: Kirigami.Units.largeSpacing
 
+        ConfigSearchBar {
+            id: searchBar
+            currentTab: "Güncelleme ve Sürüm"
+            Layout.fillWidth: true
+            Layout.maximumWidth: Kirigami.Units.gridUnit * 32
+        }
+
         // ── Mevcut Sürüm ve Denetim Kartı ──
         Kirigami.AbstractCard {
+            visible: searchBar.matches("yuklu surum guncelleme denetle plasma yenile config")
             Layout.fillWidth: true
             Layout.maximumWidth: Kirigami.Units.gridUnit * 32
             contentItem: ColumnLayout {
@@ -95,6 +103,7 @@ KCM.SimpleKCM {
 
         // ── Otomatik Güncelleme Ayarları ──
         Kirigami.FormLayout {
+            visible: searchBar.matches("otomatik guncelleme denetim kurulum yerel yedek backup github depo repo")
             Layout.fillWidth: true
             Layout.maximumWidth: Kirigami.Units.gridUnit * 32
 
@@ -124,12 +133,13 @@ KCM.SimpleKCM {
 
         // ── GitHub Sürümleri (Yükselt / Eski Sürüme Dön) ──
         QQC2.Label {
+            visible: searchBar.matches("github surum gecmis geri don release yuksel")
             text: "GitHub Sürümleri (Sürüm Geçmişi ve Geri Dönüş)"
             font.bold: true
         }
 
         QQC2.Label {
-            visible: !updater.checking && updater.releases.length === 0
+            visible: !updater.checking && updater.releases.length === 0 && searchBar.matches("github surum gecmis geri don release")
             text: "Listelenecek sürüm bulunamadı. GitHub deposunda yeni bir release yayınlandığında burada görünecek."
             opacity: 0.7
             wrapMode: Text.WordWrap
@@ -143,6 +153,7 @@ KCM.SimpleKCM {
                 required property var modelData
                 readonly property int cmp: updater.compareVersions(modelData.version, updater.currentVersion)
                 readonly property bool isCurrent: cmp === 0
+                visible: searchBar.matches("github surum gecmis geri don release " + modelData.name + " " + modelData.tag + " " + modelData.body)
 
                 Layout.fillWidth: true
                 Layout.maximumWidth: Kirigami.Units.gridUnit * 32
@@ -205,7 +216,7 @@ KCM.SimpleKCM {
 
         // ── Yerel Yedekler (Çevrimdışı Geri Alma) ──
         RowLayout {
-            visible: updater.localBackups.length > 0
+            visible: updater.localBackups.length > 0 && searchBar.matches("yerel yedek backup konum klasor boyut sil geri yukle cevrimdisi")
             Layout.fillWidth: true
             Layout.maximumWidth: Kirigami.Units.gridUnit * 32
             spacing: 8
@@ -247,6 +258,7 @@ KCM.SimpleKCM {
             delegate: Kirigami.AbstractCard {
                 id: bakCard
                 required property var modelData
+                visible: searchBar.matches("yerel yedek backup sil geri yukle " + modelData.version)
                 Layout.fillWidth: true
                 Layout.maximumWidth: Kirigami.Units.gridUnit * 32
 
