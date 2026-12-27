@@ -8,6 +8,7 @@ Item {
     id: h
     property var app
     property real value: 0
+    property real peakLevel: 0
     property var iconNames: []
     property bool enabledSlider: true
     property bool showChevron: true
@@ -51,6 +52,16 @@ Item {
                     radius: height / 2
                     color: Kirigami.Theme.highlightColor
                     Behavior on width { enabled: !ma.pressed; NumberAnimation { duration: h.app ? h.app.dur(220) : 0; easing.type: Easing.OutCubic } }
+                }
+                // Anlık ses çalarken zıplayan canlı ses seviyesi (peak) göstergesi
+                Rectangle {
+                    visible: h.peakLevel > 0.008 && h.value > 0.01
+                    height: parent.height
+                    radius: height / 2
+                    width: Math.min(track.width * h.value, Math.max(height, track.width * h.value * Math.min(1, h.peakLevel)))
+                    color: Qt.lighter(Kirigami.Theme.highlightColor, 1.42)
+                    opacity: 0.78
+                    Behavior on width { NumberAnimation { duration: 55; easing.type: Easing.OutQuad } }
                 }
             }
             Rectangle {

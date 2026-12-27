@@ -63,6 +63,8 @@ Item {
     property string iconTheme: ""
     property int iconRev: 0
     property real _lastVolSoundAt: 0
+    property real audioPeak: 0
+    property var _volMon: null
     property string wallpaper: ""
     property var displays: []
     property var kbBacklight: null
@@ -525,6 +527,15 @@ if [ -n "$kb" ]; then echo "kb=$kb|$km"; fi`
         try {
             nm = Qt.createQmlObject("import QtQuick\nimport org.kde.notificationmanager as NM\nNM.Settings {}", be, "kisNotifSettings")
         } catch (e) { nm = null }
+        try {
+            _volMon = Qt.createQmlObject(
+                "import QtQuick\nimport org.kde.plasma.private.volume as Vol\n" +
+                "Vol.VolumeMonitor { target: (be.popupOpen && !be.muted) ? Vol.PreferredDevice.sink : null }",
+                be, "kisVolMon")
+            _volMon.volumeChanged.connect(function () {
+                be.audioPeak = (be.popupOpen && !be.muted) ? Math.max(0, Math.min(1, _volMon.volume || 0)) : 0
+            })
+        } catch (e) { _volMon = null }
     }
 
     // ───────── Rahatsız Etme ─────────

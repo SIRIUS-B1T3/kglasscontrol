@@ -219,12 +219,124 @@ Item {
                     }
                 }
 
-                // ── Karolar ──
-                GridLayout {
+                // ── Karolar (canlı kaydırmalı animasyonlu ızgara) ──
+                Item {
+                    id: tilesArea
                     Layout.fillWidth: true
-                    columns: app.cfg.tileShape === 3 ? 2 : app.cfg.columns
-                    columnSpacing: (app.cfg.tileShape === 3 || app.cfg.tileShape === 4) ? 8 : 0
-                    rowSpacing: (app.cfg.tileShape === 3 || app.cfg.tileShape === 4) ? 8 : 6
+                    readonly property int cols: Math.max(1, app.cfg.tileShape === 3 ? 2 : app.cfg.columns)
+                    readonly property int colGap: (app.cfg.tileShape === 3 || app.cfg.tileShape === 4) ? 8 : 0
+                    readonly property int rowGap: (app.cfg.tileShape === 3 || app.cfg.tileShape === 4) ? 8 : 6
+                    readonly property int cellH: app.cfg.tileShape === 4 ? 56 : (app.cfg.tileShape === 3 ? 58 : 96)
+                    readonly property real cellW: cols > 0 ? Math.max(10, (width - colGap * (cols - 1)) / cols) : width
+                    property var liveOrder: []
+                    property string draggingId: ""
+                    property string pendingOrder: ""
+                    readonly property int itemCount: liveOrder.length > 0 ? liveOrder.length : app.visibleTiles.length
+                    readonly property int rows: Math.max(1, Math.ceil(itemCount / cols))
+                    implicitHeight: itemCount > 0 ? (rows * cellH + Math.max(0, rows - 1) * rowGap) : 0
+                    Layout.preferredHeight: implicitHeight
+
+                    function slotX(idx) { return (idx % cols) * (cellW + colGap) }
+                    function slotY(idx) { return Math.floor(idx / cols) * (cellH + rowGap) }
+                    function indexOfId(id) {
+                        var i = liveOrder.indexOf(id)
+                        return i >= 0 ? i : Math.max(0, app.visibleTiles.indexOf(id))
+                    }
+                    function syncFromApp() {
+                        if (draggingId === "" && pendingOrder === "")
+                            liveOrder = app.visibleTiles.slice()
+                    }
+                    function flushPending() {
+                        commitTimer.stop()
+                        if (pendingOrder !== "") {
+                            var ord = pendingOrder
+                            pendingOrder = ""
+                            app.cfg.tileOrder = ord
+                        }
+                    }
+                    function startDrag(id) {
+                        flushPending()
+                        if (liveOrder.length !== app.visibleTiles.length)
+                            liveOrder = app.visibleTiles.slice()
+                        draggingId = id
+                    }
+                    function hoverMove(id, cx, cy) {
+                        if (draggingId !== id || liveOrder.length <= 1) return
+                        var cur = liveOrder.indexOf(id)
+                        if (cur < 0) return
+                        var stepX = cellW + colGap
+                        var stepY = cellH + rowGap
+                        var col = Math.max(0, Math.min(cols - 1, Math.floor((cx + colGap * 0.5) / stepX)))
+                        var row = Math.max(0, Math.min(rows - 1, Math.floor((cy + rowGap * 0.5) / stepY)))
+                        var target = Math.max(0, Math.min(liveOrder.length - 1, row * cols + col))
+                        if (target !== cur) {
+                            var next = liveOrder.slice()
+                            next.splice(cur, 1)
+                            next.splice(target, 0, id)
+                            liveOrder = next
+                        }
+                    }
+                    function commitDrag() {
+                        if (draggingId === "") return
+                        var finalOrder = liveOrder.slice()
+                        draggingId = ""
+                        var curVis = app.visibleTiles
+                        var changed = finalOrder.length === curVis.length && finalOrder.some(function(v, i) { return v !== curVis[i] })
+                        if (changed) {
+                            var full = (app.cfg.tileOrder || "").split(",").filter(function(x) { return x.length > 0 })
+                            var visSet = {}
+                            for (var i = 0; i < finalOrder.length; i++) visSet[finalOrder[i]] = true
+                            var hidden = full.filter(function(x) { return !visSet[x] })
+                            pendingOrder = finalOrder.concat(hidden).join(",")
+                            commitTimer.restart()
+                        }
+                    }
+
+                    Timer {
+                        id: commitTimer
+                        interval: Math.max(40, app.dur(200))
+                        onTriggered: tilesArea.flushPending()
+                    }
+                    Connections {
+                        target: panel.app
+                        function onVisibleTilesChanged() { tilesArea.syncFromApp() }
+                        function onEditModeChanged() {
+                            if (!panel.app.editMode) {
+                                if (tilesArea.draggingId !== "") tilesArea.commitDrag()
+                                tilesArea.flushPending()
+                            }
+                        }
+                    }
+                    Component.onCompleted: syncFromApp()
+
+                    // Sürüklenen karonun tam olarak nereye bırakılacağını gösteren parlak yuva
+                    Rectangle {
+                        id: dropSlot
+                        visible: tilesArea.draggingId !== ""
+                        readonly property int targetIdx: tilesArea.draggingId !== "" ? tilesArea.indexOfId(tilesArea.draggingId) : 0
+                        x: tilesArea.slotX(targetIdx)
+                        y: tilesArea.slotY(targetIdx)
+                        width: tilesArea.cellW
+                        height: tilesArea.cellH
+                        z: 0
+                        radius: app.cfg.tileShape === 4 ? height / 2
+                              : (app.cfg.tileShape === 3 ? Math.min(height / 2, Math.max(12, app.cardRadius * 0.75))
+                                                         : Math.min(22, app.cardRadius))
+                        color: Qt.alpha(Kirigami.Theme.highlightColor, 0.16)
+                        border.width: 2
+                        border.color: Qt.alpha(Kirigami.Theme.highlightColor, 0.8)
+                        Behavior on x { NumberAnimation { duration: app.dur(180); easing.type: Easing.OutCubic } }
+                        Behavior on y { NumberAnimation { duration: app.dur(180); easing.type: Easing.OutCubic } }
+
+                        Rectangle {
+                            anchors.centerIn: parent
+                            width: Math.min(parent.width - 16, 26)
+                            height: 4
+                            radius: 2
+                            color: Qt.alpha(Kirigami.Theme.highlightColor, 0.65)
+                        }
+                    }
+
                     Repeater {
                         model: app.visibleTiles
                         delegate: Tile {
@@ -232,8 +344,11 @@ Item {
                             required property string modelData
                             required property int index
                             readonly property var info: app.tileInfo(modelData)
-                            Layout.fillWidth: true
-                            Layout.preferredWidth: 1
+                            tileId: modelData
+                            tileGrid: tilesArea
+                            slotIdx: tilesArea.indexOfId(modelData)
+                            width: tilesArea.cellW
+                            height: tilesArea.cellH
                             app: panel.app
                             order: index
                             popupOpen: app.popupOpen
@@ -284,6 +399,7 @@ Item {
                             textScale: app.maxVol
                             iconNames: P.volIcons(app.be.volume, app.be.muted)
                             value: app.be.muted ? 0 : Math.min(1, app.be.volume / app.maxVol)
+                            peakLevel: app.be.muted ? 0 : app.be.audioPeak
                             onPressedChanged: { app.be.draggingVol = pressed; if (!pressed) app.volFeedback() }
                             onMoved: v => app.volTimerSet(v * app.maxVol)
                             onChevronClicked: app.openPage("audio")
@@ -350,6 +466,7 @@ Item {
                         textScale: app.maxVol
                         iconNames: P.volIcons(app.be.volume, app.be.muted)
                         value: app.be.muted ? 0 : Math.min(1, app.be.volume / app.maxVol)
+                        peakLevel: app.be.muted ? 0 : app.be.audioPeak
                         onPressedChanged: { app.be.draggingVol = pressed; if (!pressed) app.volFeedback() }
                         onMoved: v => app.volTimerSet(v * app.maxVol)
                         onChevronClicked: app.openPage("audio")

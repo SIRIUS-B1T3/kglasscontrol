@@ -16,30 +16,31 @@ Item {
     property bool popupOpen: false
     property int shape: 0          // 0 squircle, 1 daire, 2 yumuşak kare, 3 geniş kart
     property int cardRadius: 24
+    property string tileId: ""
+    property var tileGrid: null
+    property int slotIdx: 0
     readonly property bool wide: shape === 3
     readonly property bool pill: shape === 4
     readonly property bool editing: app ? app.editMode : false
-    readonly property bool isDragSource: editing && app && app.dragFromIdx === order
-    readonly property bool isDropTarget: editing && dropArea.containsDrag && !isDragSource
-    readonly property bool draggingNow: isDragSource && mouse.drag.active
-    z: draggingNow ? 200 : (isDragSource ? 50 : 1)
+    readonly property bool draggingNow: editing && tileGrid !== null && tileGrid.draggingId === tileId
+    readonly property real targetX: tileGrid ? tileGrid.slotX(slotIdx) : 0
+    readonly property real targetY: tileGrid ? tileGrid.slotY(slotIdx) : 0
+    z: draggingNow ? 200 : 1
     signal clicked()
     signal altClicked()            // sağ tık / ok işareti
 
     implicitHeight: pill ? 56 : (wide ? 58 : 96)
     clip: wide && !draggingNow
 
-    transform: Translate {
-        x: tile.draggingNow ? dragGhost.x : 0
-        y: tile.draggingNow ? dragGhost.y : 0
-        Behavior on x { enabled: !tile.draggingNow; NumberAnimation { duration: app ? app.dur(180) : 0; easing.type: Easing.OutCubic } }
-        Behavior on y { enabled: !tile.draggingNow; NumberAnimation { duration: app ? app.dur(180) : 0; easing.type: Easing.OutCubic } }
-    }
+    Binding on x { when: !tile.draggingNow; value: tile.targetX; restoreMode: Binding.RestoreNone }
+    Binding on y { when: !tile.draggingNow; value: tile.targetY; restoreMode: Binding.RestoreNone }
+    Behavior on x { enabled: !tile.draggingNow; NumberAnimation { duration: app ? app.dur(210) : 0; easing.type: Easing.OutCubic } }
+    Behavior on y { enabled: !tile.draggingNow; NumberAnimation { duration: app ? app.dur(210) : 0; easing.type: Easing.OutCubic } }
 
     // ── giriş animasyonu (düzenleme modunda sürükleyip bırakırken asla yeniden tetiklenmez) ──
     property bool entered: true
-    opacity: entered ? (tile.draggingNow ? 0.92 : 1) : 0
-    scale: entered ? (tile.draggingNow ? 1.07 : (tile.isDropTarget ? 1.04 : 1)) : 0.82
+    opacity: entered ? (tile.draggingNow ? 0.94 : 1) : 0
+    scale: entered ? (tile.draggingNow ? 1.06 : 1) : 0.82
     Behavior on opacity { NumberAnimation { duration: app ? app.dur(200) : 0 } }
     Behavior on scale { NumberAnimation { duration: app ? app.dur(180) : 0; easing.type: Easing.OutCubic } }
     onPopupOpenChanged: {
@@ -64,8 +65,8 @@ Item {
         anchors.horizontalCenter: tile.wide ? undefined : parent.horizontalCenter
         radius: tile.wide ? Math.min(height / 2, Math.max(12, tile.cardRadius * 0.75)) : Math.min(tile.shapeRadius, width / 2)
         color: tile.active ? Kirigami.Theme.highlightColor : tile.baseColor
-        border.width: tile.wide ? (tile.isDropTarget ? 2 : (tile.editing ? 1.5 : (app && app.glass ? 1 : 0))) : 0
-        border.color: tile.isDropTarget ? Kirigami.Theme.highlightColor
+        border.width: tile.wide ? (tile.draggingNow ? 2 : (tile.editing ? 1.5 : (app && app.glass ? 1 : 0))) : 0
+        border.color: tile.draggingNow ? Kirigami.Theme.highlightColor
                     : tile.editing ? Qt.alpha(Kirigami.Theme.highlightColor, 0.55)
                     : (tile.active ? Qt.lighter(Kirigami.Theme.highlightColor, 1.25) : Qt.alpha(Kirigami.Theme.textColor, 0.1))
         scale: mouse.pressed ? 0.95 : (mouse.containsMouse ? 1.02 : 1)
@@ -151,12 +152,11 @@ Item {
         anchors.fill: parent
         radius: height / 2
         color: tile.active ? Kirigami.Theme.highlightColor : tile.baseColor
-        border.width: tile.isDropTarget ? 2 : (tile.editing ? 1.5 : (app && app.glass ? 1 : 0))
-        border.color: tile.isDropTarget ? Kirigami.Theme.highlightColor
+        border.width: tile.draggingNow ? 2 : (tile.editing ? 1.5 : (app && app.glass ? 1 : 0))
+        border.color: tile.draggingNow ? Kirigami.Theme.highlightColor
                     : tile.editing ? Qt.alpha(Kirigami.Theme.highlightColor, 0.55)
                     : (tile.active ? Qt.lighter(Kirigami.Theme.highlightColor, 1.25) : Qt.alpha(Kirigami.Theme.textColor, 0.1))
-        opacity: tile.isDragSource && !tile.draggingNow ? 0.7 : 1.0
-        scale: tile.isDropTarget ? 1.03 : (mouse.pressed && !tile.editing ? 0.95 : (mouse.containsMouse && !tile.editing ? 1.025 : 1))
+        scale: mouse.pressed && !tile.editing ? 0.95 : (mouse.containsMouse && !tile.editing ? 1.025 : 1)
         Behavior on color { ColorAnimation { duration: app ? app.dur(200) : 0 } }
         Behavior on scale { NumberAnimation { duration: app ? app.dur(120) : 0; easing.type: Easing.OutBack } }
         Rectangle {
@@ -223,63 +223,44 @@ Item {
     QQC2.ToolTip.visible: mouse.containsMouse && !tile.editing
     QQC2.ToolTip.delay: 500
 
-    DropArea {
-        id: dropArea
-        anchors.fill: parent
-        enabled: tile.editing
-        keys: ["kglass-tile"]
-        onDropped: drop => {
-            if (drop.source && drop.source !== tile && tile.app) {
-                tile.app.moveTile(drop.source.order, tile.order)
-            }
-        }
-    }
-
     MouseArea {
         id: mouse
         anchors.fill: parent
         hoverEnabled: true
         cursorShape: tile.editing ? (pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor) : Qt.PointingHandCursor
         acceptedButtons: Qt.LeftButton | Qt.RightButton
-        drag.target: tile.editing ? dragGhost : undefined
-        onPressed: {
-            if (tile.editing && tile.app) {
-                tile.app.dragFromIdx = tile.order
-                dragGhost.x = 0
-                dragGhost.y = 0
+        drag.target: tile.editing ? tile : undefined
+        drag.axis: Drag.XAndYAxis
+        onPressed: m => {
+            if (tile.editing && tile.tileGrid && m.button === Qt.LeftButton) {
+                tile.tileGrid.startDrag(tile.tileId)
+            }
+        }
+        onPositionChanged: {
+            if (tile.draggingNow && tile.tileGrid) {
+                tile.tileGrid.hoverMove(tile.tileId, tile.x + tile.width * 0.5, tile.y + tile.height * 0.5)
             }
         }
         onReleased: {
-            if (tile.editing && tile.app) {
-                dragGhost.Drag.drop()
-                tile.app.dragFromIdx = -1
-                dragGhost.x = 0
-                dragGhost.y = 0
+            if (tile.draggingNow && tile.tileGrid) {
+                tile.tileGrid.commitDrag()
+            }
+        }
+        onCanceled: {
+            if (tile.draggingNow && tile.tileGrid) {
+                tile.tileGrid.commitDrag()
             }
         }
         onClicked: m => {
             if (tile.editing) return
             (m.button === Qt.RightButton || (tile.pill && tile.hasPage && m.x > tile.width - 38)) ? tile.altClicked() : tile.clicked()
         }
-        onPressAndHold: {
-            if (tile.app && !tile.editing) {
+        onPressAndHold: m => {
+            if (tile.app && !tile.editing && m.button === Qt.LeftButton) {
                 tile.app.editMode = true
-                tile.app.dragFromIdx = tile.order
+                if (tile.tileGrid) tile.tileGrid.startDrag(tile.tileId)
             }
         }
-    }
-
-    Item {
-        id: dragGhost
-        x: 0; y: 0
-        width: tile.width
-        height: tile.height
-        visible: false
-        Drag.active: tile.editing && mouse.drag.active
-        Drag.hotSpot.x: width / 2
-        Drag.hotSpot.y: height / 2
-        Drag.keys: ["kglass-tile"]
-        Drag.source: tile
     }
 
     // ── menü oku ──
