@@ -267,7 +267,14 @@ command -v systemd-inhibit >/dev/null 2>&1 && echo "cap_caf=1" || echo "cap_caf=
     readonly property string netDetailsScript: `export LC_ALL=C.UTF-8 2>/dev/null || export LC_ALL=C
 i=$(nmcli -t -f DEVICE,TYPE dev 2>/dev/null | sed -n 's/:wifi$//p' | head -1)
 nmcli -t -f IP4.ADDRESS,IP4.GATEWAY,IP4.DNS,GENERAL.HWADDR dev show "$i" 2>/dev/null
-nmcli -t -f ACTIVE,SSID,BSSID,RATE,SIGNAL,SECURITY dev wifi list --rescan no 2>/dev/null | grep '^yes:'`
+nmcli -t -f ACTIVE,SSID,BSSID,RATE,SIGNAL,SECURITY dev wifi list --rescan no 2>/dev/null | grep '^yes:'
+if [ -n "$i" ] && command -v iw >/dev/null 2>&1; then
+  L=$(iw dev "$i" link 2>/dev/null)
+  tx=$(echo "$L" | awk '/tx bitrate:/{print $3" "$4; exit}')
+  rx=$(echo "$L" | awk '/rx bitrate:/{print $3" "$4; exit}')
+  [ -n "$tx" ] && echo "iw_tx=$tx"
+  [ -n "$rx" ] && echo "iw_rx=$rx"
+fi`
     readonly property string kdcScript: `export LC_ALL=C.UTF-8 2>/dev/null || export LC_ALL=C
 if command -v kdeconnect-cli >/dev/null 2>&1; then
   echo "kdc_present=1"
@@ -407,7 +414,7 @@ if [ -n "$kb" ]; then echo "kb=$kb|$km"; fi`
     function poll() { run(pollScript + customChecks(), applyPoll); pollPage() }
     onCustomTilesChanged: Qt.callLater(poll)
     function pollPage() {
-        if (page === "wifi") refreshWifi(false)
+        if (page === "wifi") { refreshWifi(false); if (wifiSsid !== "") fetchNetDetails() }
         else if (page === "bt") refreshBt()
         else if (page === "audio") refreshAudio()
         else if (page === "display") refreshDisplays()

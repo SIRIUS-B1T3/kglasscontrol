@@ -87,8 +87,12 @@ function parseWifiList(out) {
 
 function parseNetDetails(out) {
     var d = { ip: "", gw: "", dns: [], hw: "", bssid: "", rate: "", signal: "", security: "" }
+    var iwTx = "", iwRx = ""
     String(out).split("\n").forEach(function (l) {
-        var m = /^(IP4\.ADDRESS|IP4\.GATEWAY|IP4\.DNS|GENERAL\.HWADDR)(?:\[\d+\])?:(.*)$/.exec(l.trim())
+        var t = l.trim()
+        if (t.indexOf("iw_tx=") === 0) { iwTx = t.substring(6).trim(); return }
+        if (t.indexOf("iw_rx=") === 0) { iwRx = t.substring(6).trim(); return }
+        var m = /^(IP4\.ADDRESS|IP4\.GATEWAY|IP4\.DNS|GENERAL\.HWADDR)(?:\[\d+\])?:(.*)$/.exec(t)
         if (m) {
             var v = m[2].replace(/\\:/g, ":")
             if (m[1] === "IP4.ADDRESS" && !d.ip) d.ip = v
@@ -100,6 +104,23 @@ function parseNetDetails(out) {
             d.bssid = f[2] || ""; d.rate = f[3] || ""; d.signal = f[4] || ""; d.security = f[5] || ""
         }
     })
+    function fmtBitrate(s) {
+        var m = /^(\d+(?:\.\d+)?)\s*(\S+)/.exec(s || "")
+        if (!m) return { val: "", unit: "" }
+        var val = m[1].replace(/\.0+$/, "")
+        var unit = m[2].replace(/MBit\/s/i, "Mbit/s").replace(/GBit\/s/i, "Gbit/s").replace(/kBit\/s/i, "kbit/s")
+        return { val: val, unit: unit }
+    }
+    var tx = fmtBitrate(iwTx), rx = fmtBitrate(iwRx)
+    if (rx.val && tx.val) {
+        if (rx.val === tx.val && rx.unit === tx.unit) d.rate = tx.val + " " + tx.unit
+        else if (rx.unit === tx.unit) d.rate = "↓ " + rx.val + " · ↑ " + tx.val + " " + tx.unit
+        else d.rate = "↓ " + rx.val + " " + rx.unit + " · ↑ " + tx.val + " " + tx.unit
+    } else if (tx.val) {
+        d.rate = tx.val + " " + tx.unit
+    } else if (rx.val) {
+        d.rate = rx.val + " " + rx.unit
+    }
     return d
 }
 
