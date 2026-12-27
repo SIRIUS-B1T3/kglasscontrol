@@ -37,7 +37,7 @@ ColumnLayout {
         iconNames: dr.isSink ? P.volIcons(dr.dev.vol, dr.dev.mute)
                              : (dr.dev.mute ? ["microphone-sensitivity-muted", "audio-input-microphone-muted", "audio-input-microphone"] : ["audio-input-microphone", "microphone-sensitivity-high"])
         value: dr.dev.mute ? 0 : Math.min(1, dr.dev.vol / dr.maxVol)
-        onPressedChanged: dr.be.audioDragging = pressed
+        onPressedChanged: { dr.be.audioDragging = pressed; if (!pressed && dr.isSink) dr.app.volFeedback() }
         onMoved: v => dr.isSink ? dr.be.setSinkVolume(dr.dev.name, v * dr.maxVol) : dr.be.setSourceVolume(dr.dev.name, v * dr.maxVol)
         onIconClicked: dr.isSink ? dr.be.toggleSinkMute(dr.dev.name) : dr.be.toggleSourceMute(dr.dev.name)
     }

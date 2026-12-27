@@ -61,7 +61,7 @@ PlasmoidItem {
     Updater {
         id: updaterObj
         repo: root.cfg.updateRepo || "SIRIUS-B1T3/kglasscontrol"
-        currentVersion: (Plasmoid && Plasmoid.metaData && Plasmoid.metaData.version) ? Plasmoid.metaData.version : "3.17"
+        currentVersion: (Plasmoid && Plasmoid.metaData && Plasmoid.metaData.version) ? Plasmoid.metaData.version : "3.18"
         configStore: cfgStore
     }
     Timer {
@@ -127,6 +127,7 @@ PlasmoidItem {
     property real pendingVol: 0
     function briTimerSet(v) { be.brightness = v; pendingBri = v; if (!briTimer.running) briTimer.start() }
     function volTimerSet(v) { be.volume = v; be.muted = false; pendingVol = v; if (!volTimer.running) volTimer.start() }
+    function volFeedback() { if (cfg.volumeFeedback) be.playVolumeFeedback() }
     Timer { id: briTimer; interval: 70; onTriggered: root.be.setBrightness(root.pendingBri) }
     Timer { id: volTimer; interval: 70; onTriggered: root.be.setVolume(root.pendingVol) }
     Timer { id: confirmReset; interval: 3000; onTriggered: root.confirmIdx = -1 }
@@ -287,7 +288,7 @@ PlasmoidItem {
         Component.onCompleted: { root.compactItem = compact; root.popupAnchorItem = popupAnchor }
         onClicked: mouse => { if (mouse.button === Qt.MiddleButton) root.be.toggleMute(); else if (root.popupOpen) root.popupOpen = false
             else if (Date.now() - root.closedAt > 300) root.popupOpen = true }
-        onWheel: wheel => root.volTimerSet(Math.max(0, Math.min(root.maxVol, root.be.volume + (wheel.angleDelta.y > 0 ? 0.05 : -0.05))))
+        onWheel: wheel => { root.volTimerSet(Math.max(0, Math.min(root.maxVol, root.be.volume + (wheel.angleDelta.y > 0 ? 0.05 : -0.05)))); root.volFeedback() }
 
         // Wayland + X11 akıllı konum çıpası (PlasmaCore.Dialog.visualParent bunu okur)
         Item {

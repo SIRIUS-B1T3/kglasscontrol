@@ -11,6 +11,8 @@ KCM.SimpleKCM {
     property alias cfg_showSliders: slidersCheck.checked
     property alias cfg_showHint: hintCheck.checked
     property alias cfg_showStats: statsCheck.checked
+    property alias cfg_volumeFeedback: volFbCheck.checked
+    property bool cfg_volumeFeedbackDefault
     property string cfg_hiddenTiles
     property string cfg_extraTiles
     property string cfg_tileOrder
@@ -84,6 +86,7 @@ KCM.SimpleKCM {
         QQC2.CheckBox { id: slidersCheck; text: "Parlaklık ve ses kaydırıcıları" }
         QQC2.CheckBox { id: statsCheck; text: "CPU / RAM şeridi (Modern düzen)" }
         QQC2.CheckBox { id: hintCheck; text: "Alt ipucu satırı" }
+        QQC2.CheckBox { id: volFbCheck; text: "Ses değiştirirken önizleme sesi çal" }
 
         Item { Kirigami.FormData.isSection: true; Kirigami.FormData.label: "Panelde görünen simgeler" }
         QQC2.CheckBox { id: pWifi; Kirigami.FormData.label: "Simgeler:"; text: "Wi-Fi / ağ" }

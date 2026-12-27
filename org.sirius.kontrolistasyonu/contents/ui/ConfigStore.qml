@@ -19,7 +19,7 @@ Item {
         "animations", "animSpeed", "clickMode", "showMedia", "mediaBlurBg", "panelMediaBlur",
         "showSliders", "showStats",
         "showHint", "hiddenTiles", "tileOrder", "customTiles", "extraTiles",
-        "raiseMaxVolume", "panelCustomIcon", "panelWifi", "panelBt", "panelVolume",
+        "raiseMaxVolume", "volumeFeedback", "panelCustomIcon", "panelWifi", "panelBt", "panelVolume",
         "panelBattery", "panelBatteryText", "updateRepo", "autoCheckUpdates",
         "autoInstallUpdates", "dismissedVersion"
     ]

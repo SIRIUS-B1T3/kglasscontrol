@@ -62,6 +62,7 @@ Item {
     property real _seekLockUntil: 0
     property string iconTheme: ""
     property int iconRev: 0
+    property real _lastVolSoundAt: 0
     property string wallpaper: ""
     property var displays: []
     property var kbBacklight: null
@@ -596,6 +597,14 @@ if [ -n "$kb" ]; then echo "kb=$kb|$km"; fi`
         volume = v; muted = false
         var pct = Math.round(v * 100)
         run("if command -v pactl >/dev/null 2>&1; then pactl set-sink-mute @DEFAULT_SINK@ 0; pactl set-sink-volume @DEFAULT_SINK@ " + pct + "%; elif command -v wpctl >/dev/null 2>&1; then wpctl set-mute @DEFAULT_AUDIO_SINK@ 0; wpctl set-volume @DEFAULT_AUDIO_SINK@ " + pct + "%; fi")
+    }
+    function playVolumeFeedback() {
+        var nowMs = Date.now()
+        if (nowMs - _lastVolSoundAt < 140) return
+        _lastVolSoundAt = nowMs
+        run("if command -v canberra-gtk-play >/dev/null 2>&1; then canberra-gtk-play -i audio-volume-change >/dev/null 2>&1 & "
+            + "elif [ -f /usr/share/sounds/ocean/stereo/audio-volume-change.oga ]; then (paplay /usr/share/sounds/ocean/stereo/audio-volume-change.oga || pw-play /usr/share/sounds/ocean/stereo/audio-volume-change.oga) >/dev/null 2>&1 & "
+            + "elif [ -f /usr/share/sounds/freedesktop/stereo/audio-volume-change.oga ]; then (paplay /usr/share/sounds/freedesktop/stereo/audio-volume-change.oga || pw-play /usr/share/sounds/freedesktop/stereo/audio-volume-change.oga) >/dev/null 2>&1 & fi")
     }
     function toggleMute() {
         muted = !muted

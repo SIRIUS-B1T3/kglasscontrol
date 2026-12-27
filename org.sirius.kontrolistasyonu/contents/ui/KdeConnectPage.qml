@@ -94,13 +94,14 @@ Item {
                     }
                     RowLayout {
                         Layout.fillWidth: true
-                        spacing: 5
+                        spacing: 6
                         visible: row.ok
                         function hasPlg(p) { return !row.modelData.plugins || row.modelData.plugins.length === 0 || row.modelData.plugins.indexOf(p) >= 0 }
-                        ActionButton { visible: parent.hasPlg("kdeconnect_ping"); Layout.fillWidth: true; implicitHeight: 28; leftPadding: 6; rightPadding: 6; text: "Ping"; QQC2.ToolTip.text: "Ping gönder"; QQC2.ToolTip.visible: hovered; iconNames: ["network-connect", "dialog-ok"]; onClicked: page.be.kdcRun(row.modelData.id, "--ping") }
-                        ActionButton { visible: parent.hasPlg("kdeconnect_findmyphone"); Layout.fillWidth: true; implicitHeight: 28; leftPadding: 6; rightPadding: 6; text: "Bul"; QQC2.ToolTip.text: "Telefonumu bul"; QQC2.ToolTip.visible: hovered; iconNames: ["notifications", "audio-volume-high"]; onClicked: page.be.kdcRun(row.modelData.id, "--ring") }
-                        ActionButton { visible: parent.hasPlg("kdeconnect_share"); Layout.fillWidth: true; implicitHeight: 28; leftPadding: 6; rightPadding: 6; text: "Dosya"; QQC2.ToolTip.text: "Dosya gönder"; QQC2.ToolTip.visible: hovered; iconNames: ["document-send", "mail-attachment", "document-open"]; onClicked: { page.shareTarget = row.modelData.id; fileDialog.open() } }
-                        ActionButton { visible: parent.hasPlg("kdeconnect_clipboard"); Layout.fillWidth: true; implicitHeight: 28; leftPadding: 6; rightPadding: 6; text: "Pano"; QQC2.ToolTip.text: "Panoyu gönder"; QQC2.ToolTip.visible: hovered; iconNames: ["edit-paste", "klipper"]; onClicked: page.be.kdcRun(row.modelData.id, "--send-clipboard") }
+                        ActionButton { visible: parent.hasPlg("kdeconnect_ping"); implicitHeight: 28; leftPadding: 10; rightPadding: 10; text: "Ping"; QQC2.ToolTip.text: "Ping gönder"; QQC2.ToolTip.visible: hovered; iconNames: ["network-connect", "dialog-ok"]; onClicked: page.be.kdcRun(row.modelData.id, "--ping") }
+                        ActionButton { visible: parent.hasPlg("kdeconnect_findmyphone"); implicitHeight: 28; leftPadding: 10; rightPadding: 10; text: "Bul"; QQC2.ToolTip.text: "Telefonumu bul"; QQC2.ToolTip.visible: hovered; iconNames: ["notifications", "audio-volume-high"]; onClicked: page.be.kdcRun(row.modelData.id, "--ring") }
+                        ActionButton { visible: parent.hasPlg("kdeconnect_share"); implicitHeight: 28; leftPadding: 10; rightPadding: 10; text: "Dosya"; QQC2.ToolTip.text: "Dosya gönder"; QQC2.ToolTip.visible: hovered; iconNames: ["document-send", "mail-attachment", "document-open"]; onClicked: { page.shareTarget = row.modelData.id; fileDialog.open() } }
+                        ActionButton { visible: parent.hasPlg("kdeconnect_clipboard"); implicitHeight: 28; leftPadding: 10; rightPadding: 10; text: "Pano"; QQC2.ToolTip.text: "Panoyu gönder"; QQC2.ToolTip.visible: hovered; iconNames: ["edit-paste", "klipper"]; onClicked: page.be.kdcRun(row.modelData.id, "--send-clipboard") }
+                        Item { Layout.fillWidth: true }
                     }
                     RowLayout {
                         Layout.fillWidth: true

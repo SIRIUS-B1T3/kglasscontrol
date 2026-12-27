@@ -284,7 +284,7 @@ Item {
                             textScale: app.maxVol
                             iconNames: P.volIcons(app.be.volume, app.be.muted)
                             value: app.be.muted ? 0 : Math.min(1, app.be.volume / app.maxVol)
-                            onPressedChanged: app.be.draggingVol = pressed
+                            onPressedChanged: { app.be.draggingVol = pressed; if (!pressed) app.volFeedback() }
                             onMoved: v => app.volTimerSet(v * app.maxVol)
                             onChevronClicked: app.openPage("audio")
                             onIconClicked: app.be.toggleMute()
@@ -319,7 +319,7 @@ Item {
                         app: panel.app
                         iconNames: P.volIcons(app.be.volume, app.be.muted)
                         value: app.be.muted ? 0 : Math.min(1, app.be.volume / app.maxVol)
-                        onPressedChanged: app.be.draggingVol = pressed
+                        onPressedChanged: { app.be.draggingVol = pressed; if (!pressed) app.volFeedback() }
                         onMoved: v => app.volTimerSet(v * app.maxVol)
                         onChevronClicked: app.openPage("audio")
                         onIconClicked: app.be.toggleMute()
@@ -350,7 +350,7 @@ Item {
                         textScale: app.maxVol
                         iconNames: P.volIcons(app.be.volume, app.be.muted)
                         value: app.be.muted ? 0 : Math.min(1, app.be.volume / app.maxVol)
-                        onPressedChanged: app.be.draggingVol = pressed
+                        onPressedChanged: { app.be.draggingVol = pressed; if (!pressed) app.volFeedback() }
                         onMoved: v => app.volTimerSet(v * app.maxVol)
                         onChevronClicked: app.openPage("audio")
                         onIconClicked: app.be.toggleMute()

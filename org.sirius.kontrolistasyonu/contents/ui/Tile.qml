@@ -21,21 +21,29 @@ Item {
     readonly property bool editing: app ? app.editMode : false
     readonly property bool isDragSource: editing && app && app.dragFromIdx === order
     readonly property bool isDropTarget: editing && dropArea.containsDrag && !isDragSource
-    z: isDragSource ? 50 : 1
+    readonly property bool draggingNow: isDragSource && mouse.drag.active
+    z: draggingNow ? 200 : (isDragSource ? 50 : 1)
     signal clicked()
     signal altClicked()            // sağ tık / ok işareti
 
     implicitHeight: pill ? 56 : (wide ? 58 : 96)
-    clip: wide
+    clip: wide && !draggingNow
 
-    // ── giriş animasyonu (kademeli) ──
+    transform: Translate {
+        x: tile.draggingNow ? dragGhost.x : 0
+        y: tile.draggingNow ? dragGhost.y : 0
+        Behavior on x { enabled: !tile.draggingNow; NumberAnimation { duration: app ? app.dur(180) : 0; easing.type: Easing.OutCubic } }
+        Behavior on y { enabled: !tile.draggingNow; NumberAnimation { duration: app ? app.dur(180) : 0; easing.type: Easing.OutCubic } }
+    }
+
+    // ── giriş animasyonu (düzenleme modunda sürükleyip bırakırken asla yeniden tetiklenmez) ──
     property bool entered: true
-    opacity: entered ? 1 : 0
-    scale: entered ? 1 : 0.82
-    Behavior on opacity { NumberAnimation { duration: app ? app.dur(240) : 0 } }
-    Behavior on scale { NumberAnimation { duration: app ? app.dur(420) : 0; easing.type: Easing.OutBack } }
+    opacity: entered ? (tile.draggingNow ? 0.92 : 1) : 0
+    scale: entered ? (tile.draggingNow ? 1.07 : (tile.isDropTarget ? 1.04 : 1)) : 0.82
+    Behavior on opacity { NumberAnimation { duration: app ? app.dur(200) : 0 } }
+    Behavior on scale { NumberAnimation { duration: app ? app.dur(180) : 0; easing.type: Easing.OutCubic } }
     onPopupOpenChanged: {
-        if (popupOpen && app && app.speed > 0) {
+        if (popupOpen && app && app.speed > 0 && !app.editMode) {
             entered = false
             enterTimer.interval = 30 + order * Math.round(38 * app.speed)
             enterTimer.restart()
@@ -147,8 +155,8 @@ Item {
         border.color: tile.isDropTarget ? Kirigami.Theme.highlightColor
                     : tile.editing ? Qt.alpha(Kirigami.Theme.highlightColor, 0.55)
                     : (tile.active ? Qt.lighter(Kirigami.Theme.highlightColor, 1.25) : Qt.alpha(Kirigami.Theme.textColor, 0.1))
-        opacity: tile.isDragSource ? 0.55 : 1.0
-        scale: tile.isDropTarget ? 1.04 : (mouse.pressed ? 0.95 : (mouse.containsMouse ? 1.025 : 1))
+        opacity: tile.isDragSource && !tile.draggingNow ? 0.7 : 1.0
+        scale: tile.isDropTarget ? 1.03 : (mouse.pressed && !tile.editing ? 0.95 : (mouse.containsMouse && !tile.editing ? 1.025 : 1))
         Behavior on color { ColorAnimation { duration: app ? app.dur(200) : 0 } }
         Behavior on scale { NumberAnimation { duration: app ? app.dur(120) : 0; easing.type: Easing.OutBack } }
         Rectangle {
