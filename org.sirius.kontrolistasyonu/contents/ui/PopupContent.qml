@@ -82,7 +82,7 @@ Item {
             source: app.be.mediaArt
             radius: app.cfg.backgroundStyle === 0 ? 10 : panel.outerRadius
             active: app.popupOpen && (app.cfg.panelMediaBlur || (app.page === "media" && app.cfg.mediaBlurBg))
-            tintAlpha: app.page === "media" ? 0.42 : (app.darkTheme ? 0.52 : 0.36)
+            tintAlpha: app.page === "media" ? 0.24 : (app.darkTheme ? 0.30 : 0.22)
             blurAmount: 1.0
         }
 
@@ -91,8 +91,11 @@ Item {
             anchors.fill: parent
             anchors.margins: panel.pad
             clip: true
-            Kirigami.Theme.colorSet: panelAlbumBg.ready ? Kirigami.Theme.Complementary : Kirigami.Theme.Window
+            Kirigami.Theme.colorSet: panelAlbumBg.ready
+                ? (panelAlbumBg.isLightCover ? Kirigami.Theme.Window : Kirigami.Theme.Complementary)
+                : Kirigami.Theme.Window
             Kirigami.Theme.inherit: !panelAlbumBg.ready
+            Kirigami.Theme.textColor: panelAlbumBg.ready ? panelAlbumBg.contrastFg : panel.Kirigami.Theme.textColor
 
         // ── ana görünüm ──
         Item {

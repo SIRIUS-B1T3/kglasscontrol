@@ -85,9 +85,9 @@ Item {
         id: contentClip
         anchors.fill: parent
         clip: true
-        Kirigami.Theme.colorSet: banner.hasArt ? Kirigami.Theme.Complementary : Kirigami.Theme.Window
+        Kirigami.Theme.colorSet: banner.hasArt ? (albumBg.isLightCover ? Kirigami.Theme.Window : Kirigami.Theme.Complementary) : Kirigami.Theme.Window
         Kirigami.Theme.inherit: !banner.hasArt
-        Kirigami.Theme.textColor: banner.hasArt ? "#ffffff" : banner.Kirigami.Theme.textColor
+        Kirigami.Theme.textColor: banner.hasArt ? albumBg.contrastFg : banner.Kirigami.Theme.textColor
 
         Item {
             id: contentWrap
@@ -126,7 +126,7 @@ Item {
                         text: banner.be.mediaTitle || "Çalan bir şey yok"
                         elide: Text.ElideRight
                         font.pixelSize: 13; font.weight: Font.Bold
-                        color: banner.hasArt ? "#ffffff" : Kirigami.Theme.textColor
+                        color: banner.hasArt ? albumBg.contrastFg : Kirigami.Theme.textColor
                     }
                     QQC2.Label {
                         Layout.fillWidth: true
@@ -134,7 +134,7 @@ Item {
                         elide: Text.ElideRight
                         font.pixelSize: 11
                         opacity: banner.hasArt ? 0.85 : 0.8
-                        color: banner.hasArt ? "#ffffff" : Kirigami.Theme.textColor
+                        color: banner.hasArt ? albumBg.contrastFg : Kirigami.Theme.textColor
                     }
                     // Birden fazla medya kaynağı varsa kompakt geçiş noktaları
                     Row {
@@ -185,7 +185,7 @@ Item {
                     text: P.fmtTimeUs(banner.seeking ? banner.seekFrac * banner.be.mediaLen : banner.localPos)
                     font.pixelSize: 10
                     opacity: 0.9
-                    color: banner.hasArt ? "#ffffff" : Kirigami.Theme.textColor
+                    color: banner.hasArt ? albumBg.contrastFg : Kirigami.Theme.textColor
                 }
                 Item {
                     id: prog
@@ -241,7 +241,7 @@ Item {
                     text: P.fmtTimeUs(banner.be.mediaLen)
                     font.pixelSize: 10
                     opacity: 0.9
-                    color: banner.hasArt ? "#ffffff" : Kirigami.Theme.textColor
+                    color: banner.hasArt ? albumBg.contrastFg : Kirigami.Theme.textColor
                 }
             }
         }

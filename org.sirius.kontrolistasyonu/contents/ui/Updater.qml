@@ -7,7 +7,7 @@ Item {
     visible: false
 
     property string repo: "SIRIUS-B1T3/kglasscontrol"
-    property string currentVersion: "3.16"
+    property string currentVersion: "3.17"
     property var configStore: null
     property bool checking: false
     property bool installing: false

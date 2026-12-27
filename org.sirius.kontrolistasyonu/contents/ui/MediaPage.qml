@@ -83,6 +83,7 @@ Item {
             elide: Text.ElideRight
             font.pixelSize: 17
             font.weight: Font.Bold
+            color: Kirigami.Theme.textColor
         }
         PlasmaComponents3.Label {
             Layout.fillWidth: true
@@ -90,15 +91,16 @@ Item {
             horizontalAlignment: Text.AlignHCenter
             text: page.be.mediaArtist
             elide: Text.ElideRight
-            opacity: 0.7
+            opacity: 0.82
+            color: Kirigami.Theme.textColor
         }
 
         // ilerleme çubuğu (her zaman görünür)
         RowLayout {
             Layout.fillWidth: true
             spacing: 8
-            opacity: page.be.mediaLen > 0 ? 1 : 0.4
-            PlasmaComponents3.Label { text: P.fmtTimeUs(page.seeking ? page.seekFrac * page.be.mediaLen : page.localPos); font.pixelSize: 11 }
+            opacity: page.be.mediaLen > 0 ? 1 : 0.45
+            PlasmaComponents3.Label { text: P.fmtTimeUs(page.seeking ? page.seekFrac * page.be.mediaLen : page.localPos); font.pixelSize: 11; color: Kirigami.Theme.textColor }
             Item {
                 id: prog
                 Layout.fillWidth: true
@@ -143,7 +145,7 @@ Item {
                     }
                 }
             }
-            PlasmaComponents3.Label { text: "-" + P.fmtTimeUs(Math.max(0, page.be.mediaLen - (page.seeking ? page.seekFrac * page.be.mediaLen : page.localPos))); font.pixelSize: 11 }
+            PlasmaComponents3.Label { text: "-" + P.fmtTimeUs(Math.max(0, page.be.mediaLen - (page.seeking ? page.seekFrac * page.be.mediaLen : page.localPos))); font.pixelSize: 11; color: Kirigami.Theme.textColor }
         }
 
         RowLayout {

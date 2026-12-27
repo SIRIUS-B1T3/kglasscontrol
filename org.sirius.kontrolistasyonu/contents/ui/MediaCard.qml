@@ -79,9 +79,9 @@ Item {
     Item {
         anchors.fill: parent
         clip: true
-        Kirigami.Theme.colorSet: card.hasArt ? Kirigami.Theme.Complementary : Kirigami.Theme.Window
+        Kirigami.Theme.colorSet: card.hasArt ? (albumBg.isLightCover ? Kirigami.Theme.Window : Kirigami.Theme.Complementary) : Kirigami.Theme.Window
         Kirigami.Theme.inherit: !card.hasArt
-        Kirigami.Theme.textColor: card.hasArt ? "#ffffff" : card.Kirigami.Theme.textColor
+        Kirigami.Theme.textColor: card.hasArt ? albumBg.contrastFg : card.Kirigami.Theme.textColor
 
         Item {
             id: cardContentWrap
@@ -146,7 +146,7 @@ Item {
                             elide: Text.ElideRight
                             font.pixelSize: 13
                             font.weight: Font.Bold
-                            color: card.hasArt ? "#ffffff" : Kirigami.Theme.textColor
+                            color: card.hasArt ? albumBg.contrastFg : Kirigami.Theme.textColor
                         }
                     }
                     QQC2.Label {
@@ -155,7 +155,7 @@ Item {
                         elide: Text.ElideRight
                         font.pixelSize: 11
                         opacity: card.hasArt ? 0.85 : 0.78
-                        color: card.hasArt ? "#ffffff" : Kirigami.Theme.textColor
+                        color: card.hasArt ? albumBg.contrastFg : Kirigami.Theme.textColor
                     }
                     Row {
                         visible: card.be.players.length > 1
@@ -196,7 +196,7 @@ Item {
                     text: P.fmtTimeUs(card.seeking ? card.seekFrac * card.be.mediaLen : card.localPos)
                     font.pixelSize: 10
                     opacity: 0.9
-                    color: card.hasArt ? "#ffffff" : Kirigami.Theme.textColor
+                    color: card.hasArt ? albumBg.contrastFg : Kirigami.Theme.textColor
                 }
                 Item {
                     id: pbBox
@@ -247,7 +247,7 @@ Item {
                     text: P.fmtTimeUs(card.be.mediaLen)
                     font.pixelSize: 10
                     opacity: 0.9
-                    color: card.hasArt ? "#ffffff" : Kirigami.Theme.textColor
+                    color: card.hasArt ? albumBg.contrastFg : Kirigami.Theme.textColor
                 }
             }
             MediaControls { app: card.app; visible: !card.compact; Layout.alignment: Qt.AlignHCenter }

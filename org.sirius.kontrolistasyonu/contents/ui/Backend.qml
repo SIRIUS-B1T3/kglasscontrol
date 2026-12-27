@@ -278,7 +278,8 @@ if command -v kdeconnect-cli >/dev/null 2>&1; then
     type=$(g $P org.kde.kdeconnect.device type | grep -o "'[^']*'" | tr -d "'")
     ch=$(g $P/battery org.kde.kdeconnect.device.battery charge | grep -o '[0-9-][0-9]*' | tail -1)
     chg=$(g $P/battery org.kde.kdeconnect.device.battery isCharging | grep -oE 'true|false')
-    echo "kdc=$id|$name|$reach|$paired|$type|$ch|$chg"
+    plg=$(gdbus call --session --dest org.kde.kdeconnect --object-path $P --method org.kde.kdeconnect.device.loadedPlugins 2>/dev/null | grep -o "'kdeconnect_[^']*'" | tr -d "'" | paste -sd, -)
+    echo "kdc=$id|$name|$reach|$paired|$type|$ch|$chg|$plg"
   done
 fi`
     readonly property string btListScript: `export LC_ALL=C.UTF-8 2>/dev/null || export LC_ALL=C; echo '##paired'; bluetoothctl devices Paired 2>/dev/null | grep '^Device'; echo '##conn'; bluetoothctl devices Connected 2>/dev/null | grep '^Device'; echo '##all'; bluetoothctl devices 2>/dev/null | grep '^Device'; echo '##info'; for m in $(bluetoothctl devices Paired 2>/dev/null | grep '^Device' | cut -d' ' -f2); do echo "bti=$m|$(bluetoothctl info $m 2>/dev/null | grep -E 'Icon:|Paired:|Trusted:|Battery Percentage:' | tr -s '[:space:]' ' ')"; done`

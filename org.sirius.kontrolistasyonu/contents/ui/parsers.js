@@ -398,9 +398,10 @@ function parseKdc(out) {
     var res = { present: false, devices: [] }
     String(out).split("\n").forEach(function (l) {
         if (l.indexOf("kdc_present=1") === 0) res.present = true
-        var m = /^kdc=([^|]*)\|([^|]*)\|([^|]*)\|([^|]*)\|([^|]*)\|([^|]*)\|([^|]*)$/.exec(l.trim())
+        var m = /^kdc=([^|]*)\|([^|]*)\|([^|]*)\|([^|]*)\|([^|]*)\|([^|]*)\|([^|]*)(?:\|(.*))?$/.exec(l.trim())
         if (m) res.devices.push({ id: m[1], name: m[2], reachable: m[3] === "true", paired: m[4] === "true", type: m[5] || "smartphone",
-                                  charge: (m[6] !== "" && parseInt(m[6]) >= 0) ? parseInt(m[6]) : -1, charging: m[7] === "true" })
+                                  charge: (m[6] !== "" && parseInt(m[6]) >= 0) ? parseInt(m[6]) : -1, charging: m[7] === "true",
+                                  plugins: m[8] ? m[8].split(",").filter(function (x) { return x !== "" }) : [] })
     })
     res.devices.sort(function (a, b) {
         if (a.reachable !== b.reachable) return a.reachable ? -1 : 1
