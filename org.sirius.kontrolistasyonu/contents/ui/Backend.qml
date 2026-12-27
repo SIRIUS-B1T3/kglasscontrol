@@ -442,6 +442,18 @@ if [ -n "$kb" ]; then echo "kb=$kb|$km"; fi`
     function fetchNetDetails() { run(netDetailsScript, function (o) { netDetails = P.parseNetDetails(o) }) }
     function kdcRun(id, args) { runLater("kdeconnect-cli -d " + q(id) + " " + args) }
     function kdcShare(id, path) { kdcRun(id, "--share " + q(path)) }
+    function kdcBrowse(id) {
+        var safeId = String(id || "").replace(/[^A-Za-z0-9_-]/g, "")
+        if (!safeId) return
+        run("gdbus call --session --dest org.kde.kdeconnect --object-path /modules/kdeconnect/devices/" + safeId
+            + "/sftp --method org.kde.kdeconnect.device.sftp.startBrowsing >/dev/null 2>&1 || "
+            + "(kdeconnect-cli -d " + q(id) + " --mount >/dev/null 2>&1 && "
+            + "MP=$(kdeconnect-cli -d " + q(id) + " --get-mount-point 2>/dev/null) && [ -n \"$MP\" ] && nohup setsid xdg-open \"$MP\" >/dev/null 2>&1 &)")
+    }
+    function kdcSms(id) {
+        run("if command -v kdeconnect-sms >/dev/null 2>&1; then nohup setsid kdeconnect-sms --device " + q(id)
+            + " >/dev/null 2>&1 & else nohup setsid kdeconnect-app >/dev/null 2>&1 & fi")
+    }
     function toggleAirplane() {
         if (airplaneOn) { wifiOn = true; runLater("nmcli radio wifi on; rfkill unblock bluetooth") }
         else { wifiOn = false; btOn = false; runLater("nmcli radio wifi off; bluetoothctl power off; rfkill block bluetooth") }

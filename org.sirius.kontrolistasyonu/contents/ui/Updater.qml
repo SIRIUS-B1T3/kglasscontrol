@@ -7,7 +7,7 @@ Item {
     visible: false
 
     property string repo: "SIRIUS-B1T3/kglasscontrol"
-    property string currentVersion: "3.24"
+    property string currentVersion: "3.25"
     property bool createBackup: false
     property string backupDir: "~/.local/share/kglasscontrol/backups"
     property string backupsTotalSize: ""
@@ -120,10 +120,22 @@ Item {
         run("mkdir -p \"$HOME/.local/share/kglasscontrol/backups\" && nohup setsid xdg-open \"$HOME/.local/share/kglasscontrol/backups\" >/dev/null 2>&1 &")
     }
 
-    function restartPlasma() {
+    function restartPlasma(preMsg, doneMsg) {
+        var warnBody = preMsg || "Güncelleme uygulanması için KDE Plasma 3 saniye içinde yeniden başlatılacak…"
+        var okBody = doneMsg || ("Kontrol İstasyonu (v" + currentVersion + ") başarıyla güncellendi ve Plasma yenilendi!")
         var helper = [
             "#!/usr/bin/env bash",
-            "sleep 0.6",
+            "send_notif() {",
+            "  local icon=\"$1\" title=\"$2\" body=\"$3\"",
+            "  if command -v notify-send >/dev/null 2>&1; then",
+            "    notify-send -a 'Kontrol İstasyonu' -i \"$icon\" \"$title\" \"$body\" >/dev/null 2>&1 || true",
+            "  else",
+            "    gdbus call --session --dest org.freedesktop.Notifications --object-path /org/freedesktop/Notifications "
+                + "--method org.freedesktop.Notifications.Notify 'Kontrol İstasyonu' 0 \"$icon\" \"$title\" \"$body\" '[]' '{}' 5000 >/dev/null 2>&1 || true",
+            "  fi",
+            "}",
+            "send_notif 'system-software-update' 'Plasma Yeniden Başlatılıyor' " + shq(warnBody),
+            "sleep 3",
             "if systemctl --user is-active --quiet plasma-plasmashell 2>/dev/null; then",
             "  systemctl --user restart plasma-plasmashell",
             "else",
@@ -131,6 +143,15 @@ Item {
             "  sleep 1",
             "  nohup plasmashell --no-respawn >/dev/null 2>&1 </dev/null &",
             "fi",
+            "for _i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do",
+            "  if gdbus call --session --dest org.freedesktop.DBus --object-path /org/freedesktop/DBus "
+                + "--method org.freedesktop.DBus.NameHasOwner org.freedesktop.Notifications 2>/dev/null | grep -q true; then",
+            "    sleep 1.5",
+            "    break",
+            "  fi",
+            "  sleep 1",
+            "done",
+            "send_notif 'emblem-default' 'Güncelleme Başarılı' " + shq(okBody),
             "rm -f \"$0\""
         ].join("\n") + "\n"
         var launch = "printf '%s' " + shq(helper) + " > /tmp/kglasscontrol-restart.sh && chmod +x /tmp/kglasscontrol-restart.sh && "
@@ -259,10 +280,13 @@ Item {
             refreshBackups()
             if (code === 0 && out.indexOf("UPDATE_OK") >= 0) {
                 currentVersion = rel.version
-                statusText = rel.tag + " kuruldu! Plasma yeniden başlatılıyor…"
+                statusText = rel.tag + " kuruldu! Plasma 3 saniye içinde yeniden başlatılacak…"
                 updateAvailable = false
                 needsRestart = true
-                restartPlasma()
+                restartPlasma(
+                    rel.tag + " kuruldu. Değişikliklerin geçerli olması için KDE Plasma 3 saniye içinde yeniden başlatılacak…",
+                    "Kontrol İstasyonu " + rel.tag + " başarıyla kuruldu ve Plasma yenilendi!"
+                )
             } else {
                 errorText = "Kurulum başarısız: " + (err.trim() || ("hata kodu " + code))
                 statusText = ""
@@ -292,9 +316,12 @@ Item {
             installing = false
             if (code === 0 && out.indexOf("RESTORE_OK") >= 0) {
                 currentVersion = ver
-                statusText = "v" + ver + " geri yüklendi! Plasma yeniden başlatılıyor…"
+                statusText = "v" + ver + " geri yüklendi! Plasma 3 saniye içinde yeniden başlatılacak…"
                 needsRestart = true
-                restartPlasma()
+                restartPlasma(
+                    "v" + ver + " yedeği geri yüklendi. KDE Plasma 3 saniye içinde yeniden başlatılacak…",
+                    "Kontrol İstasyonu v" + ver + " sürümüne başarıyla geri döndürüldü!"
+                )
             } else {
                 errorText = "Geri yükleme başarısız: " + (err.trim() || ("hata kodu " + code))
                 statusText = ""
