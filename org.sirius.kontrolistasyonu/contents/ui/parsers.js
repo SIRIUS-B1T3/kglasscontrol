@@ -439,6 +439,48 @@ function kdcIcons(type) {
     return ["smartphone", "phone", "kdeconnect"]
 }
 
+function parseExtraBatteries(out) {
+    var list = []
+    var kindLabels = {
+        mouse: "Kablosuz Fare", keyboard: "Kablosuz Klavye", headset: "Kulaklık",
+        headphones: "Kulaklık", gaming: "Oyun Kumandası", phone: "Telefon",
+        tablet: "Tablet", pen: "Kalem", media: "Medya Aygıtı", ups: "UPS", battery: "Harici Pil"
+    }
+    var stateLabels = {
+        "charging": "Şarj oluyor", "fully-charged": "Dolu", "discharging": "Pil kullanılıyor",
+        "pending-charge": "Şarj bekleniyor", "pending-discharge": "Beklemede", "empty": "Boş"
+    }
+    var lvlPct = { full: 100, high: 80, normal: 50, low: 20, critical: 5 }
+    String(out || "").split("\n").forEach(function (l) {
+        var m = /^upb=([^|]*)\|([^|]*)\|([^|]*)\|([^|]*)\|([^|]*)\|([^|]*)\|(.*)$/.exec(l.trim())
+        if (!m) return
+        var kind = (m[1] || "battery").toLowerCase()
+        var vnd = (m[2] || "").trim(), mdl = (m[3] || "").trim()
+        var name = mdl
+        if (!name) name = vnd ? (vnd + " " + (kindLabels[kind] || "Aygıt")) : (kindLabels[kind] || "Bağlı Aygıt")
+        else if (vnd && name.toLowerCase().indexOf(vnd.toLowerCase()) < 0) name = vnd + " " + name
+        var st = (m[4] || "").toLowerCase()
+        var pct = m[5] !== "" ? parseInt(m[5]) : (lvlPct[(m[6] || "").toLowerCase()] !== undefined ? lvlPct[(m[6] || "").toLowerCase()] : -1)
+        if (isNaN(pct) || pct < 0) return
+        var charging = (st === "charging" || st === "fully-charged")
+        list.push({
+            kind: kind, name: name, state: st, stateLabel: stateLabels[st] || "Bağlı",
+            pct: Math.max(0, Math.min(100, pct)), charging: charging, icon: (m[7] || "").trim()
+        })
+    })
+    return list
+}
+
+function upowerIcons(kind, pct, charging) {
+    if (kind === "mouse") return ["input-mouse", "mouse", "battery"]
+    if (kind === "keyboard") return ["input-keyboard", "keyboard", "battery"]
+    if (kind === "headset" || kind === "headphones") return ["audio-headphones", "audio-headset", "battery"]
+    if (kind === "gaming") return ["input-gaming", "input-gamepad", "battery"]
+    if (kind === "phone") return ["smartphone", "phone", "battery"]
+    if (kind === "tablet" || kind === "pen") return ["input-tablet", "tablet", "battery"]
+    return batIcons(pct, charging)
+}
+
 function bracketPattern(p) {
     p = String(p || "")
     return (p.length > 1 && /[A-Za-z0-9]/.test(p.charAt(0))) ? "[" + p.charAt(0) + "]" + p.substring(1) : p

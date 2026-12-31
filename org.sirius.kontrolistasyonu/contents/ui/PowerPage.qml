@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
+import QtQuick.Controls as QQC2
 import org.kde.plasma.components as PlasmaComponents3
 import org.kde.kirigami as Kirigami
 import "parsers.js" as P
@@ -45,6 +46,20 @@ Item {
             IconButton { app: page.app; flat: true; iconNames: ["configure", "preferences-system-power-management", "settings-configure"]; onClicked: { app.popupOpen = false; page.be.openKcm("kcm_powerdevilprofilesconfig") } }
         }
         Kirigami.Separator { Layout.fillWidth: true }
+
+        Flickable {
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            clip: true
+            contentWidth: width
+            contentHeight: scrollCol.implicitHeight
+            boundsBehavior: Flickable.StopAtBounds
+            QQC2.ScrollBar.vertical: QQC2.ScrollBar { }
+
+            ColumnLayout {
+                id: scrollCol
+                width: parent.width
+                spacing: Kirigami.Units.largeSpacing
 
         // ── Güç Profili ──
         Section {
@@ -110,10 +125,29 @@ Item {
             }
         }
         Section {
-            visible: page.be.batPct < 0
+            visible: page.be.batPct < 0 && page.be.extraBatteries.length === 0
             iconNames: ["battery-missing", "battery", "preferences-system-power-management"]
             PlasmaComponents3.Label { text: "Pil bulunamadı"; font.pixelSize: 14 }
             PlasmaComponents3.Label { text: "Bu bir masaüstü bilgisayar olabilir."; font.pixelSize: 12; opacity: 0.8 }
+        }
+
+        // ── Bağlı Aygıt Pilleri (Fare, Klavye, Kulaklık, Oyun Kumandası vb. — UPower) ──
+        Repeater {
+            model: page.be.extraBatteries
+            delegate: Section {
+                required property var modelData
+                iconNames: P.upowerIcons(modelData.kind, modelData.pct, modelData.charging)
+                RowLayout {
+                    Layout.fillWidth: true
+                    PlasmaComponents3.Label { Layout.fillWidth: true; text: modelData.name; elide: Text.ElideRight; font.pixelSize: 13; font.weight: Font.DemiBold }
+                    PlasmaComponents3.Label {
+                        text: modelData.stateLabel + "  %" + modelData.pct
+                        font.pixelSize: 12
+                        opacity: 0.85
+                    }
+                }
+                PlasmaComponents3.ProgressBar { Layout.fillWidth: true; from: 0; to: 100; value: modelData.pct }
+            }
         }
 
         // ── Uykuyu / ekran kilidini elle engelle ──
@@ -126,8 +160,8 @@ Item {
                 onToggled: page.be.toggleCaffeine()
             }
         }
-
-        Item { Layout.fillHeight: true }
+            }
+        }
 
         RowLayout {
             Layout.fillWidth: true

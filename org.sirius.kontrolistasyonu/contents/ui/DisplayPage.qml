@@ -98,12 +98,14 @@ Item {
 
         Kirigami.Separator { Layout.fillWidth: true }
         SwitchRow {
+            visible: page.be.hasNight
             label: "Gece Işığı"; sub: "Ekranı sıcak tonlara çevirir"
             iconNames: ["redshift-status-on", "night-light", "weather-clear-night"]
             checked: page.be.nightOn
             onToggled: page.be.toggleNight()
         }
         SwitchRow {
+            visible: page.be.hasThemeSwitch
             label: "Koyu Tema"; sub: "Renk şemasını değiştirir"
             iconNames: ["weather-clear-night", "preferences-desktop-theme-global", "preferences-desktop-color"]
             checked: app.darkTheme

@@ -96,7 +96,12 @@ Item {
                         Layout.fillWidth: true
                         spacing: 6
                         visible: row.ok
-                        function hasPlg(p) { return Array.isArray(row.modelData.plugins) && row.modelData.plugins.indexOf(p) >= 0 }
+                        function hasPlg(p) {
+                            var pl = row.modelData.plugins
+                            if (!pl || typeof pl.length !== "number") return false
+                            for (var i = 0; i < pl.length; i++) if (pl[i] === p) return true
+                            return false
+                        }
                         ActionButton { visible: parent.hasPlg("kdeconnect_share"); implicitHeight: 28; leftPadding: 10; rightPadding: 10; text: "Dosya gönder"; QQC2.ToolTip.text: "Aygıta dosya gönder"; QQC2.ToolTip.visible: hovered; iconNames: ["document-send", "mail-attachment", "document-open"]; onClicked: { page.shareTarget = row.modelData.id; fileDialog.open() } }
                         ActionButton { visible: parent.hasPlg("kdeconnect_findmyphone"); implicitHeight: 28; leftPadding: 10; rightPadding: 10; text: "Telefonumu çaldır"; QQC2.ToolTip.text: "Aygıtı çaldırarak bul"; QQC2.ToolTip.visible: hovered; iconNames: ["notifications", "preferences-desktop-notification-bell", "audio-volume-high"]; onClicked: page.be.kdcRun(row.modelData.id, "--ring") }
                         ActionButton { visible: parent.hasPlg("kdeconnect_sftp"); implicitHeight: 28; leftPadding: 10; rightPadding: 10; text: "Bu aygıta göz at"; QQC2.ToolTip.text: "Aygıtın dosyalarına göz at"; QQC2.ToolTip.visible: hovered; iconNames: ["folder-open", "document-open-folder", "folder-remote"]; onClicked: { app.popupOpen = false; page.be.kdcBrowse(row.modelData.id) } }

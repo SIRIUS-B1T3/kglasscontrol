@@ -77,6 +77,7 @@ Item {
     property var netDetails: ({ ip: "", gw: "", dns: [], hw: "", bssid: "", rate: "", signal: "", security: "" })
     property bool kdcPresent: false
     property var kdcDevices: []
+    property var extraBatteries: []
     // ── Dinamik KDE/sistem yetenekleri ──
     property bool hasWifi: true
     property bool hasBt: true
@@ -277,6 +278,24 @@ if [ -n "$i" ] && command -v iw >/dev/null 2>&1; then
   [ -n "$tx" ] && echo "iw_tx=$tx"
   [ -n "$rx" ] && echo "iw_rx=$rx"
 fi`
+    readonly property string upowerScript: `export LC_ALL=C.UTF-8 2>/dev/null || export LC_ALL=C
+if command -v upower >/dev/null 2>&1; then
+  for d in $(upower -e 2>/dev/null); do
+    case "$d" in *DisplayDevice*|*line_power*) continue ;; esac
+    info=$(upower -i "$d" 2>/dev/null)
+    ps=$(echo "$info" | awk -F: '/power supply:/{gsub(/^[ \t]+|[ \t]+$/,"",$2); print $2; exit}')
+    np=$(echo "$info" | awk -F: '/native-path:/{gsub(/^[ \t]+|[ \t]+$/,"",$2); print $2; exit}')
+    case "$np" in BAT*) [ "$ps" = "yes" ] && continue ;; esac
+    mdl=$(echo "$info" | awk -F: '/model:/{sub(/^[^:]*:[ \t]*/,""); print; exit}')
+    vnd=$(echo "$info" | awk -F: '/vendor:/{sub(/^[^:]*:[ \t]*/,""); print; exit}')
+    st=$(echo "$info" | awk -F: '/state:/{gsub(/^[ \t]+|[ \t]+$/,"",$2); print $2; exit}')
+    pct=$(echo "$info" | awk -F: '/percentage:/{match($2,/[0-9]+/); if (RSTART) print substr($2,RSTART,RLENGTH); exit}')
+    lvl=$(echo "$info" | awk -F: '/battery-level:/{gsub(/^[ \t]+|[ \t]+$/,"",$2); print $2; exit}')
+    ic=$(echo "$info" | awk -F: '/icon-name:/{gsub(/['\'' \t]+/,"",$2); print $2; exit}')
+    kind=$(echo "$d" | awk -F/ '{print $NF}' | cut -d_ -f1)
+    if [ -n "$pct" ] || [ -n "$lvl" ]; then echo "upb=$kind|$vnd|$mdl|$st|$pct|$lvl|$ic"; fi
+  done
+fi`
     readonly property string kdcScript: `export LC_ALL=C.UTF-8 2>/dev/null || export LC_ALL=C
 if command -v kdeconnect-cli >/dev/null 2>&1; then
   echo "kdc_present=1"
@@ -420,7 +439,11 @@ if [ -n "$kb" ]; then echo "kb=$kb|$km"; fi`
         else if (page === "bt") refreshBt()
         else if (page === "audio") refreshAudio()
         else if (page === "display") refreshDisplays()
+        else if (page === "power") refreshPower()
         else if (page === "kdeconnect") refreshKdc()
+    }
+    function refreshPower() {
+        run(upowerScript, function (o) { extraBatteries = P.parseExtraBatteries(o) })
     }
     function refreshWifi(rescan) {
         if (rescan) { wifiScanning = true; run("nmcli dev wifi rescan 2>/dev/null; sleep 2; echo done", function () { run(wifiListScript, applyWifiList); wifiScanning = false }) }
