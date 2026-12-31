@@ -33,6 +33,8 @@ PlasmoidItem {
     property int confirmIdx: -1
     property bool editMode: false
     property int dragFromIdx: -1
+    property var blurHelper: null
+    readonly property bool hasNativeBlur: blurHelper !== null
     function dur(ms) { return Math.round(ms * speed) }
 
     Plasmoid.icon: "preferences-system"
@@ -61,7 +63,7 @@ PlasmoidItem {
     Updater {
         id: updaterObj
         repo: root.cfg.updateRepo || "SIRIUS-B1T3/kglasscontrol"
-        currentVersion: (Plasmoid && Plasmoid.metaData && Plasmoid.metaData.version) ? Plasmoid.metaData.version : "3.32"
+        currentVersion: (Plasmoid && Plasmoid.metaData && Plasmoid.metaData.version) ? Plasmoid.metaData.version : "3.33"
         createBackup: !!root.cfg.createBackup
         configStore: cfgStore
     }
@@ -107,11 +109,13 @@ PlasmoidItem {
                 try { ownDialog.hideOnWindowDeactivate = false } catch (e) {}
                 ownDialog.visible = true
                 Qt.callLater(positionDialog)
+                Qt.callLater(updateNativeBlur)
                 try { ownDialog.requestActivate() } catch (e) {}
                 armDeactivate.restart()
             } else {
                 armDeactivate.stop()
                 ownDialog.visible = false
+                updateNativeBlur()
             }
         }
     }
@@ -338,9 +342,24 @@ PlasmoidItem {
     property bool dialogFailed: false
     readonly property bool useStd: cfg.popupMode === 0 || dialogFailed
 
-    fullRepresentation: root.useStd ? stdPopup : emptyRep
-    Component { id: emptyRep; Item { implicitWidth: 1; implicitHeight: 1 } }
-    Component { id: stdPopup; PopupContent { app: root } }
+    fullRepresentation: stdPopup
+    Component {
+        id: stdPopup
+        Item {
+            Layout.minimumWidth: root.useStd && stdLoader.item ? stdLoader.item.implicitWidth : 1
+            Layout.preferredWidth: root.useStd && stdLoader.item ? stdLoader.item.implicitWidth : 1
+            Layout.minimumHeight: root.useStd && stdLoader.item ? stdLoader.item.implicitHeight : 1
+            Layout.preferredHeight: root.useStd && stdLoader.item ? stdLoader.item.implicitHeight : 1
+            implicitWidth: root.useStd && stdLoader.item ? stdLoader.item.implicitWidth : 1
+            implicitHeight: root.useStd && stdLoader.item ? stdLoader.item.implicitHeight : 1
+            Loader {
+                id: stdLoader
+                anchors.fill: parent
+                active: root.useStd
+                sourceComponent: contentComp
+            }
+        }
+    }
     Component { id: contentComp; PopupContent { app: root } }
 
     function updateAnchor() {
@@ -455,16 +474,48 @@ PlasmoidItem {
                     root.closedAt = Date.now()
                     if (root.popupOpen && !root.useStd) root.popupOpen = false
                 }
+                Qt.callLater(root.updateNativeBlur)
             })
+            d.widthChanged.connect(function () { Qt.callLater(root.updateNativeBlur) })
+            d.heightChanged.connect(function () { Qt.callLater(root.updateNativeBlur) })
             ownDialog = d
             applyDialogProps()
+            Qt.callLater(root.updateNativeBlur)
         } catch (e) {
             console.warn("Kontrol Istasyonu: kendi penceresi olusturulamadi, standart popup kullaniliyor:", e)
             dialogFailed = true
         }
     }
+    function updateNativeBlur() {
+        if (!ownDialog || !blurHelper) return
+        try {
+            if (ownDialog.visible && !useStd && cfg.backgroundStyle === 1) {
+                var pad = 12
+                var w = Math.max(0, Math.round(ownDialog.width) - pad * 2)
+                var h = Math.max(0, Math.round(ownDialog.height) - pad * 2)
+                var r = Math.max(0, cfg.cardRadius + 8)
+                blurHelper.setRoundedBlur(ownDialog, pad, pad, w, h, r, true)
+            } else if (cfg.backgroundStyle !== 0) {
+                blurHelper.setRoundedBlur(ownDialog, 0, 0, 0, 0, 0, false)
+            }
+        } catch (e) {}
+    }
     Timer { id: armDeactivate; interval: 500; onTriggered: { if (root.ownDialog && root.popupOpen) { try { root.ownDialog.hideOnWindowDeactivate = true } catch (e) {} } } }
-    Connections { target: root.cfg; function onBackgroundStyleChanged() { root.applyDialogProps() } }
+    Connections {
+        target: root.cfg
+        function onBackgroundStyleChanged() { root.applyDialogProps(); Qt.callLater(root.updateNativeBlur) }
+        function onCardRadiusChanged() { Qt.callLater(root.updateNativeBlur) }
+        function onPopupModeChanged() {
+            if (root.popupOpen) {
+                root.popupOpen = false
+            }
+        }
+    }
+    Component.onCompleted: {
+        try {
+            blurHelper = Qt.createQmlObject("import QtQuick\nimport org.sirius.kglassblur 1.0\nBlurHelper {}", root, "kisBlurHelper")
+        } catch (e) { blurHelper = null }
+    }
     Connections {
         target: root.be
         function onIconRevChanged() {
