@@ -291,7 +291,7 @@ if command -v upower >/dev/null 2>&1; then
     st=$(echo "$info" | awk -F: '/state:/{gsub(/^[ \t]+|[ \t]+$/,"",$2); print $2; exit}')
     pct=$(echo "$info" | awk -F: '/percentage:/{match($2,/[0-9]+/); if (RSTART) print substr($2,RSTART,RLENGTH); exit}')
     lvl=$(echo "$info" | awk -F: '/battery-level:/{gsub(/^[ \t]+|[ \t]+$/,"",$2); print $2; exit}')
-    ic=$(echo "$info" | awk -F: '/icon-name:/{gsub(/['\'' \t]+/,"",$2); print $2; exit}')
+    ic=$(echo "$info" | awk -F: '/icon-name:/{gsub(/[ \t]+/,"",$2); print $2; exit}' | tr -d "'")
     kind=$(echo "$d" | awk -F/ '{print $NF}' | cut -d_ -f1)
     if [ -n "$pct" ] || [ -n "$lvl" ]; then echo "upb=$kind|$vnd|$mdl|$st|$pct|$lvl|$ic"; fi
   done
