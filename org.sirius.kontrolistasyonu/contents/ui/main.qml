@@ -61,7 +61,7 @@ PlasmoidItem {
     Updater {
         id: updaterObj
         repo: root.cfg.updateRepo || "SIRIUS-B1T3/kglasscontrol"
-        currentVersion: (Plasmoid && Plasmoid.metaData && Plasmoid.metaData.version) ? Plasmoid.metaData.version : "3.28"
+        currentVersion: (Plasmoid && Plasmoid.metaData && Plasmoid.metaData.version) ? Plasmoid.metaData.version : "3.29"
         createBackup: !!root.cfg.createBackup
         configStore: cfgStore
     }
@@ -115,7 +115,15 @@ PlasmoidItem {
             }
         }
     }
-    onExpandedChanged: if (useStd) popupOpen = expanded
+    onExpandedChanged: {
+        if (useStd) {
+            popupOpen = expanded
+        } else if (expanded) {
+            expanded = false
+            if (popupOpen) popupOpen = false
+            else if (Date.now() - closedAt > 250) popupOpen = true
+        }
+    }
     function openPage(p) { page = p }
     function restartConfirmTimer() { confirmReset.restart() }
     function openConfigure() {
@@ -330,7 +338,8 @@ PlasmoidItem {
     property bool dialogFailed: false
     readonly property bool useStd: cfg.popupMode === 0 || dialogFailed
 
-    fullRepresentation: stdPopup
+    fullRepresentation: root.useStd ? stdPopup : emptyRep
+    Component { id: emptyRep; Item { implicitWidth: 1; implicitHeight: 1 } }
     Component { id: stdPopup; PopupContent { app: root } }
     Component { id: contentComp; PopupContent { app: root } }
 
