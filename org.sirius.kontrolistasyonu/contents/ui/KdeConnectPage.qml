@@ -11,6 +11,7 @@ Item {
     property var app
     readonly property var be: app.be
     property string shareTarget: ""
+    property string expandedId: ""
 
     Dialogs.FileDialog {
         id: fileDialog
@@ -51,6 +52,7 @@ Item {
                 id: row
                 required property var modelData
                 readonly property bool ok: modelData.reachable && modelData.paired
+                readonly property bool expanded: page.expandedId === modelData.id
                 readonly property var actions: {
                     var pl = modelData.plugins
                     if (!ok || !pl || typeof pl.length !== "number") return []
@@ -78,24 +80,43 @@ Item {
                 }
 
                 width: ListView.view.width - (list.hasScroll ? 12 : 0)
-                height: col.implicitHeight + 20
+                height: headRow.implicitHeight + 20 + (expanded ? drawer.implicitHeight + 10 : 0)
+                clip: true
                 radius: Math.min(16, Math.max(10, app.cardRadius * 0.72))
-                color: ok ? Qt.alpha(Kirigami.Theme.highlightColor, 0.13) : Qt.alpha(Kirigami.Theme.textColor, 0.06)
+                color: expanded
+                       ? Qt.alpha(Kirigami.Theme.highlightColor, 0.17)
+                       : (headMa.containsMouse
+                          ? Qt.alpha(ok ? Kirigami.Theme.highlightColor : Kirigami.Theme.textColor, ok ? 0.16 : 0.10)
+                          : (ok ? Qt.alpha(Kirigami.Theme.highlightColor, 0.11) : Qt.alpha(Kirigami.Theme.textColor, 0.06)))
                 border.width: 1
-                border.color: ok ? Qt.alpha(Kirigami.Theme.highlightColor, 0.22) : Qt.alpha(Kirigami.Theme.textColor, 0.08)
-                Behavior on height { NumberAnimation { duration: app.dur(200); easing.type: Easing.OutCubic } }
+                border.color: expanded
+                              ? Qt.alpha(Kirigami.Theme.highlightColor, 0.42)
+                              : (ok ? Qt.alpha(Kirigami.Theme.highlightColor, 0.20) : Qt.alpha(Kirigami.Theme.textColor, 0.08))
+                Behavior on height { NumberAnimation { duration: app.dur(220); easing.type: Easing.OutCubic } }
+                Behavior on color { ColorAnimation { duration: app.dur(150) } }
+                Behavior on border.color { ColorAnimation { duration: app.dur(150) } }
 
-                ColumnLayout {
-                    id: col
-                    anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top
-                    anchors.margins: 10
-                    spacing: 9
+                // ── Tıklanabilir üst başlık (akordiyon tetikleyici) ──
+                Item {
+                    id: headWrap
+                    anchors { left: parent.left; right: parent.right; top: parent.top }
+                    height: headRow.implicitHeight + 20
 
-                    // ── Üst başlık: cihaz ikonu + ad/durum + pil rozeti + eşleşmeyi kaldır ──
+                    MouseArea {
+                        id: headMa
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: page.expandedId = row.expanded ? "" : row.modelData.id
+                    }
+
                     RowLayout {
-                        Layout.fillWidth: true
+                        id: headRow
+                        anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; leftMargin: 10; rightMargin: 10 }
                         spacing: 8
+
                         Item { Layout.preferredWidth: 30; Layout.preferredHeight: 30; SysIcon { anchors.fill: parent; names: P.kdcIcons(row.modelData.type) } }
+
                         ColumnLayout {
                             Layout.fillWidth: true
                             spacing: 0
@@ -108,6 +129,7 @@ Item {
                                 font.pixelSize: 11; opacity: 0.7
                             }
                         }
+
                         Rectangle {
                             visible: row.modelData.charge >= 0 && row.modelData.reachable
                             radius: height / 2
@@ -124,20 +146,26 @@ Item {
                                 PlasmaComponents3.Label { text: "%" + row.modelData.charge; font.pixelSize: 11; font.weight: Font.Bold }
                             }
                         }
-                        IconButton {
-                            visible: row.modelData.paired
-                            app: page.app
-                            flat: true
-                            implicitWidth: 26; implicitHeight: 26
-                            iconSize: 14
-                            iconNames: ["network-disconnect", "edit-delete"]
-                            QQC2.ToolTip.text: "Eşleşmeyi kaldır"
-                            QQC2.ToolTip.visible: hovered
-                            onClicked: page.be.kdcRun(row.modelData.id, "--unpair")
+
+                        Item {
+                            Layout.preferredWidth: 18; Layout.preferredHeight: 18
+                            opacity: 0.7
+                            rotation: row.expanded ? 180 : 0
+                            Behavior on rotation { NumberAnimation { duration: app.dur(200); easing.type: Easing.OutCubic } }
+                            SysIcon { anchors.fill: parent; names: ["arrow-down", "go-down", "go-down-symbolic"] }
                         }
                     }
+                }
 
-                    // ── Eylem butonları: <= 2 ise kompakt satır, 3+ ise simetrik 3 sütunlu ızgara ──
+                // ── Akordiyon içeriği (sadece tıklanan cihazda açılır) ──
+                ColumnLayout {
+                    id: drawer
+                    anchors { left: parent.left; right: parent.right; top: headWrap.bottom; leftMargin: 10; rightMargin: 10 }
+                    spacing: 8
+                    opacity: row.expanded ? 1 : 0
+                    visible: row.expanded || opacity > 0.01
+                    Behavior on opacity { NumberAnimation { duration: app.dur(180) } }
+
                     GridLayout {
                         Layout.fillWidth: true
                         visible: row.actions.length >= 3
@@ -161,6 +189,7 @@ Item {
                             }
                         }
                     }
+
                     RowLayout {
                         Layout.fillWidth: true
                         visible: row.actions.length > 0 && row.actions.length < 3
@@ -182,12 +211,25 @@ Item {
                         Item { Layout.fillWidth: true }
                     }
 
-                    // ── Eşleşmemiş cihaz için eşleştirme butonu ──
                     RowLayout {
                         Layout.fillWidth: true
                         spacing: 6
                         visible: !row.modelData.paired && row.modelData.reachable
                         ActionButton { implicitHeight: 28; leftPadding: 12; rightPadding: 12; text: "Eşleştir"; highlighted: true; iconNames: ["link", "dialog-ok-apply"]; onClicked: page.be.kdcRun(row.modelData.id, "--pair") }
+                    }
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        visible: row.modelData.paired
+                        Item { Layout.fillWidth: true }
+                        ActionButton {
+                            flat: true
+                            implicitHeight: 26
+                            leftPadding: 10; rightPadding: 10
+                            text: "Eşleşmeyi kaldır"
+                            iconNames: ["network-disconnect", "edit-delete"]
+                            onClicked: page.be.kdcRun(row.modelData.id, "--unpair")
+                        }
                     }
                 }
             }
