@@ -20,7 +20,7 @@ KCM.SimpleKCM {
     Updater {
         id: updater
         repo: repoField.text || "SIRIUS-B1T3/kglasscontrol"
-        currentVersion: (Plasmoid && Plasmoid.metaData && Plasmoid.metaData.version) ? Plasmoid.metaData.version : "3.26"
+        currentVersion: (Plasmoid && Plasmoid.metaData && Plasmoid.metaData.version) ? Plasmoid.metaData.version : "3.27"
         createBackup: backupBox.checked
     }
 
