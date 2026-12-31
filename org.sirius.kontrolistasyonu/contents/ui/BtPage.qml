@@ -33,7 +33,7 @@ Item {
             model: page.be.btOn ? page.be.btDevices : []
             boundsBehavior: Flickable.StopAtBounds
             readonly property bool hasScroll: contentHeight > height + 2
-            QQC2.ScrollBar.vertical: QQC2.ScrollBar { policy: list.hasScroll ? QQC2.ScrollBar.AsNeeded : QQC2.ScrollBar.AlwaysOff }
+            QQC2.ScrollBar.vertical: ThinScrollBar {}
             add: Transition { NumberAnimation { property: "opacity"; from: 0; to: 1; duration: app.dur(220) } }
 
             delegate: Item {
@@ -41,7 +41,7 @@ Item {
                 required property var modelData
                 property bool expanded: false
                 readonly property bool busy: page.be.btBusy === modelData.mac
-                width: ListView.view.width - (list.hasScroll ? 12 : 0)
+                width: ListView.view.width - (list.hasScroll ? 9 : 0)
                 height: head.height + (expanded ? details.implicitHeight + 10 : 0) + 6
                 clip: true
                 Behavior on height { NumberAnimation { duration: app.dur(220); easing.type: Easing.OutCubic } }

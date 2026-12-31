@@ -7,7 +7,7 @@ Item {
     visible: false
 
     property string repo: "SIRIUS-B1T3/kglasscontrol"
-    property string currentVersion: "3.31"
+    property string currentVersion: "3.32"
     property bool createBackup: false
     property string backupDir: "~/.local/share/kglasscontrol/backups"
     property string backupsTotalSize: ""

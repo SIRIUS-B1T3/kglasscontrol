@@ -54,7 +54,7 @@ Item {
             contentWidth: width
             contentHeight: scrollCol.implicitHeight
             boundsBehavior: Flickable.StopAtBounds
-            QQC2.ScrollBar.vertical: QQC2.ScrollBar { }
+            QQC2.ScrollBar.vertical: ThinScrollBar {}
 
             ColumnLayout {
                 id: scrollCol

@@ -73,7 +73,7 @@ Item {
             })
             boundsBehavior: Flickable.StopAtBounds
             readonly property bool hasScroll: contentHeight > height + 2
-            QQC2.ScrollBar.vertical: QQC2.ScrollBar { policy: list.hasScroll ? QQC2.ScrollBar.AsNeeded : QQC2.ScrollBar.AlwaysOff }
+            QQC2.ScrollBar.vertical: ThinScrollBar {}
             add: Transition { NumberAnimation { property: "opacity"; from: 0; to: 1; duration: app.dur(220) } }
             displaced: Transition { NumberAnimation { properties: "y"; duration: app.dur(220); easing.type: Easing.OutCubic } }
 
@@ -84,7 +84,7 @@ Item {
                 property bool pwOpen: false
                 readonly property bool busy: page.be.wifiBusy === modelData.ssid
                 readonly property bool isWifi: modelData.kind === "wifi"
-                width: ListView.view.width - (list.hasScroll ? 12 : 0)
+                width: ListView.view.width - (list.hasScroll ? 9 : 0)
                 height: body.implicitHeight + 16
                 clip: true
                 Behavior on height { NumberAnimation { duration: app.dur(220); easing.type: Easing.OutCubic } }

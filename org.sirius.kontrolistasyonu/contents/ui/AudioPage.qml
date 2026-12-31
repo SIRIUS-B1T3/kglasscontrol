@@ -38,6 +38,8 @@ Item {
             Layout.fillHeight: true
             contentWidth: availableWidth
             clip: true
+            QQC2.ScrollBar.vertical: ThinScrollBar {}
+            QQC2.ScrollBar.horizontal.policy: QQC2.ScrollBar.AlwaysOff
 
             ColumnLayout {
                 width: parent.width - 8

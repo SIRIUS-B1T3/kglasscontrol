@@ -45,7 +45,7 @@ Item {
             model: page.be.kdcDevices
             boundsBehavior: Flickable.StopAtBounds
             readonly property bool hasScroll: contentHeight > height + 2
-            QQC2.ScrollBar.vertical: QQC2.ScrollBar { policy: list.hasScroll ? QQC2.ScrollBar.AsNeeded : QQC2.ScrollBar.AlwaysOff }
+            QQC2.ScrollBar.vertical: ThinScrollBar {}
             add: Transition { NumberAnimation { property: "opacity"; from: 0; to: 1; duration: app.dur(220) } }
 
             delegate: Rectangle {
@@ -79,7 +79,7 @@ Item {
                     else if (aid === "ping") page.be.kdcRun(devId, "--ping")
                 }
 
-                width: ListView.view.width - (list.hasScroll ? 12 : 0)
+                width: ListView.view.width - (list.hasScroll ? 9 : 0)
                 height: headRow.implicitHeight + 20 + (expanded ? drawer.implicitHeight + 10 : 0)
                 clip: true
                 radius: Math.min(16, Math.max(10, app.cardRadius * 0.72))
