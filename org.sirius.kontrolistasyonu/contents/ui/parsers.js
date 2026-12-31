@@ -86,22 +86,31 @@ function parseWifiList(out) {
 }
 
 function parseNetDetails(out) {
-    var d = { ip: "", gw: "", dns: [], hw: "", bssid: "", rate: "", signal: "", security: "" }
-    var iwTx = "", iwRx = ""
+    var d = { ip: "", ip6: "", gw: "", dns: [], hw: "", bssid: "", chan: "", freq: "", band: "", rate: "", signal: "", dbm: "", security: "", rows: [] }
+    var iwTx = "", iwRx = "", iwFreq = "", iwSig = ""
     String(out).split("\n").forEach(function (l) {
         var t = l.trim()
         if (t.indexOf("iw_tx=") === 0) { iwTx = t.substring(6).trim(); return }
         if (t.indexOf("iw_rx=") === 0) { iwRx = t.substring(6).trim(); return }
-        var m = /^(IP4\.ADDRESS|IP4\.GATEWAY|IP4\.DNS|GENERAL\.HWADDR)(?:\[\d+\])?:(.*)$/.exec(t)
+        if (t.indexOf("iw_freq=") === 0) { iwFreq = t.substring(8).trim(); return }
+        if (t.indexOf("iw_sig=") === 0) { iwSig = t.substring(7).trim(); return }
+        var m = /^(IP4\.ADDRESS|IP6\.ADDRESS|IP4\.GATEWAY|IP4\.DNS|GENERAL\.HWADDR)(?:\[\d+\])?:(.*)$/.exec(t)
         if (m) {
-            var v = m[2].replace(/\\:/g, ":")
+            var v = m[2].replace(/\\:/g, ":").trim()
+            if (!v || v === "--") return
             if (m[1] === "IP4.ADDRESS" && !d.ip) d.ip = v
+            else if (m[1] === "IP6.ADDRESS" && !d.ip6) d.ip6 = v
             else if (m[1] === "IP4.GATEWAY") d.gw = v
             else if (m[1] === "IP4.DNS") d.dns.push(v)
             else if (m[1] === "GENERAL.HWADDR") d.hw = v
         } else if (l.indexOf("yes:") === 0) {
-            var f = splitEsc(l)          // ACTIVE:SSID:BSSID:RATE:SIGNAL:SECURITY
-            d.bssid = f[2] || ""; d.rate = f[3] || ""; d.signal = f[4] || ""; d.security = f[5] || ""
+            var f = splitEsc(l)          // ACTIVE:SSID:BSSID:CHAN:FREQ:RATE:SIGNAL:SECURITY
+            d.bssid = f[2] || ""
+            d.chan = f[3] || ""
+            d.freq = f[4] || ""
+            d.rate = f[5] || ""
+            d.signal = f[6] || ""
+            d.security = f[7] || ""
         }
     })
     function fmtBitrate(s) {
@@ -121,6 +130,35 @@ function parseNetDetails(out) {
     } else if (rx.val) {
         d.rate = rx.val + " " + rx.unit
     }
+
+    var mhz = parseInt(iwFreq) || parseInt(d.freq) || 0
+    if (mhz > 0) {
+        d.band = mhz >= 5925 ? "6 GHz" : (mhz >= 4900 ? "5 GHz" : "2.4 GHz")
+        d.freq = mhz + " MHz"
+    }
+    d.dbm = iwSig
+
+    var freqLabel = ""
+    if (d.band && d.freq) freqLabel = d.band + " (" + d.freq + (d.chan ? " · Kanal " + d.chan : "") + ")"
+    else if (d.freq) freqLabel = d.freq + (d.chan ? " · Kanal " + d.chan : "")
+    else if (d.chan) freqLabel = "Kanal " + d.chan
+
+    var sigLabel = ""
+    if (d.signal && d.dbm) sigLabel = "%" + d.signal + " (" + d.dbm + ")"
+    else if (d.signal) sigLabel = "%" + d.signal
+    else if (d.dbm) sigLabel = d.dbm
+
+    function addRow(k, v) { if (v && String(v).trim() !== "") d.rows.push({ k: k, v: String(v).trim() }) }
+    addRow("IPv4 adresi:", d.ip)
+    addRow("IPv6 adresi:", d.ip6)
+    addRow("Ağ geçidi:", d.gw)
+    addRow("DNS:", d.dns.join(", "))
+    addRow("Frekans:", freqLabel)
+    addRow("Hız:", d.rate)
+    addRow("Sinyal:", sigLabel)
+    addRow("Güvenlik:", d.security)
+    addRow("BSSID:", d.bssid)
+    addRow("MAC adresi:", d.hw)
     return d
 }
 

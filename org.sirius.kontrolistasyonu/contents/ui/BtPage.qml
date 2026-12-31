@@ -29,10 +29,11 @@ Item {
             Layout.fillWidth: true
             Layout.fillHeight: true
             clip: true
-            spacing: 2
+            spacing: 6
             model: page.be.btOn ? page.be.btDevices : []
             boundsBehavior: Flickable.StopAtBounds
-            QQC2.ScrollBar.vertical: QQC2.ScrollBar { }
+            readonly property bool hasScroll: contentHeight > height + 2
+            QQC2.ScrollBar.vertical: QQC2.ScrollBar { policy: list.hasScroll ? QQC2.ScrollBar.AsNeeded : QQC2.ScrollBar.AlwaysOff }
             add: Transition { NumberAnimation { property: "opacity"; from: 0; to: 1; duration: app.dur(220) } }
 
             delegate: Item {
@@ -40,15 +41,17 @@ Item {
                 required property var modelData
                 property bool expanded: false
                 readonly property bool busy: page.be.btBusy === modelData.mac
-                width: ListView.view.width - 4
+                width: ListView.view.width - (list.hasScroll ? 12 : 0)
                 height: head.height + (expanded ? details.implicitHeight + 10 : 0) + 6
                 clip: true
                 Behavior on height { NumberAnimation { duration: app.dur(220); easing.type: Easing.OutCubic } }
 
                 Rectangle {
                     anchors.fill: parent
-                    radius: Kirigami.Units.smallSpacing * 2
-                    color: row.modelData.connected ? Qt.alpha(Kirigami.Theme.highlightColor, 0.18) : (hov.containsMouse ? Qt.alpha(Kirigami.Theme.textColor, 0.08) : "transparent")
+                    radius: Math.min(16, Math.max(10, app.cardRadius * 0.72))
+                    color: row.modelData.connected ? Qt.alpha(Kirigami.Theme.highlightColor, 0.16) : (hov.containsMouse ? Qt.alpha(Kirigami.Theme.textColor, 0.08) : "transparent")
+                    border.width: row.modelData.connected ? 1 : 0
+                    border.color: Qt.alpha(Kirigami.Theme.highlightColor, 0.4)
                     Behavior on color { ColorAnimation { duration: app.dur(140) } }
                 }
                 MouseArea { id: hov; anchors.fill: parent; hoverEnabled: true; onClicked: row.expanded = !row.expanded }

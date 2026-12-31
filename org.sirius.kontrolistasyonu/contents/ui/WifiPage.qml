@@ -66,13 +66,14 @@ Item {
             Layout.fillWidth: true
             Layout.fillHeight: true
             clip: true
-            spacing: 2
+            spacing: 6
             model: page.be.wifiList.filter(function (n) {
                 if (n.kind === "wifi" && !page.be.wifiOn) return false
                 return n.ssid.toLowerCase().indexOf(search.text.toLowerCase()) >= 0
             })
             boundsBehavior: Flickable.StopAtBounds
-            QQC2.ScrollBar.vertical: QQC2.ScrollBar { }
+            readonly property bool hasScroll: contentHeight > height + 2
+            QQC2.ScrollBar.vertical: QQC2.ScrollBar { policy: list.hasScroll ? QQC2.ScrollBar.AsNeeded : QQC2.ScrollBar.AlwaysOff }
             add: Transition { NumberAnimation { property: "opacity"; from: 0; to: 1; duration: app.dur(220) } }
             displaced: Transition { NumberAnimation { properties: "y"; duration: app.dur(220); easing.type: Easing.OutCubic } }
 
@@ -83,8 +84,8 @@ Item {
                 property bool pwOpen: false
                 readonly property bool busy: page.be.wifiBusy === modelData.ssid
                 readonly property bool isWifi: modelData.kind === "wifi"
-                width: ListView.view.width - 4
-                height: body.implicitHeight + 14
+                width: ListView.view.width - (list.hasScroll ? 12 : 0)
+                height: body.implicitHeight + 16
                 clip: true
                 Behavior on height { NumberAnimation { duration: app.dur(220); easing.type: Easing.OutCubic } }
                 onExpandedChanged: if (expanded && modelData.inUse && isWifi) page.be.fetchNetDetails()
@@ -99,10 +100,10 @@ Item {
 
                 Rectangle {
                     anchors.fill: parent
-                    radius: Kirigami.Units.smallSpacing * 2
-                    color: row.modelData.inUse ? Qt.alpha(Kirigami.Theme.highlightColor, 0.2) : (hov.containsMouse ? Qt.alpha(Kirigami.Theme.textColor, 0.08) : "transparent")
+                    radius: Math.min(16, Math.max(10, app.cardRadius * 0.72))
+                    color: row.modelData.inUse ? Qt.alpha(Kirigami.Theme.highlightColor, 0.16) : (hov.containsMouse ? Qt.alpha(Kirigami.Theme.textColor, 0.08) : "transparent")
                     border.width: row.modelData.inUse ? 1 : 0
-                    border.color: Kirigami.Theme.highlightColor
+                    border.color: Qt.alpha(Kirigami.Theme.highlightColor, 0.45)
                     Behavior on color { ColorAnimation { duration: app.dur(140) } }
                 }
                 MouseArea { id: hov; anchors.fill: parent; hoverEnabled: true; onClicked: row.expanded = !row.expanded }
@@ -181,32 +182,43 @@ Item {
                         }
                     }
 
-                    // genişleyen bölüm
+                    // genişleyen bölüm (tamamen dinamik — yalnızca sistemden gelen dolu alanlar gösterilir)
                     ColumnLayout {
                         Layout.fillWidth: true
-                        Layout.leftMargin: 38
+                        Layout.leftMargin: 36
                         visible: row.expanded
-                        spacing: 4
-                        GridLayout {
-                            visible: row.modelData.inUse && row.isWifi
-                            columns: 2; columnSpacing: 12; rowSpacing: 1
-                            PlasmaComponents3.Label { text: "IPv4 adresi:"; opacity: 0.7; font.pixelSize: 11; Layout.alignment: Qt.AlignRight }
-                            PlasmaComponents3.Label { text: page.be.netDetails.ip || "—"; font.pixelSize: 11; font.weight: Font.DemiBold }
-                            PlasmaComponents3.Label { text: "Ağ geçidi:"; opacity: 0.7; font.pixelSize: 11; Layout.alignment: Qt.AlignRight }
-                            PlasmaComponents3.Label { text: page.be.netDetails.gw || "—"; font.pixelSize: 11; font.weight: Font.DemiBold }
-                            PlasmaComponents3.Label { text: "DNS:"; opacity: 0.7; font.pixelSize: 11; Layout.alignment: Qt.AlignRight }
-                            PlasmaComponents3.Label { text: page.be.netDetails.dns.join(", ") || "—"; font.pixelSize: 11; font.weight: Font.DemiBold }
-                            PlasmaComponents3.Label { text: "BSSID:"; opacity: 0.7; font.pixelSize: 11; Layout.alignment: Qt.AlignRight }
-                            PlasmaComponents3.Label { text: page.be.netDetails.bssid || "—"; font.pixelSize: 11; font.weight: Font.DemiBold }
-                            PlasmaComponents3.Label { text: "Hız:"; opacity: 0.7; font.pixelSize: 11; Layout.alignment: Qt.AlignRight }
-                            PlasmaComponents3.Label { text: page.be.netDetails.rate || "—"; font.pixelSize: 11; font.weight: Font.DemiBold }
-                            PlasmaComponents3.Label { text: "Güvenlik:"; opacity: 0.7; font.pixelSize: 11; Layout.alignment: Qt.AlignRight }
-                            PlasmaComponents3.Label { text: page.be.netDetails.security || "—"; font.pixelSize: 11; font.weight: Font.DemiBold }
+                        spacing: 6
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            visible: row.modelData.inUse && row.isWifi && page.be.netDetails.rows && page.be.netDetails.rows.length > 0
+                            spacing: 2
+                            Repeater {
+                                model: (row.modelData.inUse && row.isWifi && page.be.netDetails.rows) ? page.be.netDetails.rows : []
+                                delegate: RowLayout {
+                                    required property var modelData
+                                    Layout.fillWidth: true
+                                    spacing: 10
+                                    PlasmaComponents3.Label {
+                                        text: modelData.k
+                                        opacity: 0.68
+                                        font.pixelSize: 11
+                                        horizontalAlignment: Text.AlignRight
+                                        Layout.preferredWidth: 74
+                                    }
+                                    PlasmaComponents3.Label {
+                                        Layout.fillWidth: true
+                                        text: modelData.v
+                                        font.pixelSize: 11
+                                        font.weight: Font.DemiBold
+                                        elide: Text.ElideMiddle
+                                    }
+                                }
+                            }
                         }
                         RowLayout {
                             spacing: 8
-                            ActionButton { flat: true; text: "Yapılandır…"; iconNames: ["configure", "settings-configure"]; onClicked: { app.popupOpen = false; page.be.openKcm("kcm_networkmanagement") } }
-                            ActionButton { visible: row.modelData.saved && !row.modelData.inUse; flat: true; text: "Kaydı sil"; iconNames: ["edit-delete", "list-remove"]; onClicked: page.be.wifiForget(row.modelData.ssid) }
+                            ActionButton { flat: true; implicitHeight: 28; leftPadding: 10; rightPadding: 10; text: "Yapılandır…"; iconNames: ["configure", "settings-configure"]; onClicked: { app.popupOpen = false; page.be.openKcm("kcm_networkmanagement") } }
+                            ActionButton { visible: row.modelData.saved && !row.modelData.inUse; flat: true; implicitHeight: 28; leftPadding: 10; rightPadding: 10; text: "Kaydı sil"; iconNames: ["edit-delete", "list-remove"]; onClicked: page.be.wifiForget(row.modelData.ssid) }
                         }
                     }
                 }

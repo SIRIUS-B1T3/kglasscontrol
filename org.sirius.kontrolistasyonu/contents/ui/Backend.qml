@@ -74,7 +74,7 @@ Item {
     property real netDown: 0
     property real netUp: 0
     property var netPrev: null
-    property var netDetails: ({ ip: "", gw: "", dns: [], hw: "", bssid: "", rate: "", signal: "", security: "" })
+    property var netDetails: ({ ip: "", ip6: "", gw: "", dns: [], hw: "", bssid: "", chan: "", freq: "", band: "", rate: "", signal: "", dbm: "", security: "", rows: [] })
     property bool kdcPresent: false
     property var kdcDevices: []
     property var extraBatteries: []
@@ -269,14 +269,18 @@ command -v systemd-inhibit >/dev/null 2>&1 && echo "cap_caf=1" || echo "cap_caf=
     readonly property string wifiListScript: `export LC_ALL=C.UTF-8 2>/dev/null || export LC_ALL=C; nmcli -t -f IN-USE,SSID,SIGNAL,SECURITY dev wifi list --rescan no 2>/dev/null; echo '##saved'; nmcli -t -f NAME,TYPE,DEVICE,TIMESTAMP connection show 2>/dev/null`
     readonly property string netDetailsScript: `export LC_ALL=C.UTF-8 2>/dev/null || export LC_ALL=C
 i=$(nmcli -t -f DEVICE,TYPE dev 2>/dev/null | sed -n 's/:wifi$//p' | head -1)
-nmcli -t -f IP4.ADDRESS,IP4.GATEWAY,IP4.DNS,GENERAL.HWADDR dev show "$i" 2>/dev/null
-nmcli -t -f ACTIVE,SSID,BSSID,RATE,SIGNAL,SECURITY dev wifi list --rescan no 2>/dev/null | grep '^yes:'
+nmcli -t -f IP4.ADDRESS,IP6.ADDRESS,IP4.GATEWAY,IP4.DNS,GENERAL.HWADDR,GENERAL.DEVICE dev show "$i" 2>/dev/null
+nmcli -t -f ACTIVE,SSID,BSSID,CHAN,FREQ,RATE,SIGNAL,SECURITY dev wifi list --rescan no 2>/dev/null | grep '^yes:'
 if [ -n "$i" ] && command -v iw >/dev/null 2>&1; then
   L=$(iw dev "$i" link 2>/dev/null)
   tx=$(echo "$L" | awk '/tx bitrate:/{print $3" "$4; exit}')
   rx=$(echo "$L" | awk '/rx bitrate:/{print $3" "$4; exit}')
+  fq=$(echo "$L" | awk '/freq:/{print $2; exit}')
+  sg=$(echo "$L" | awk '/signal:/{print $2" "$3; exit}')
   [ -n "$tx" ] && echo "iw_tx=$tx"
   [ -n "$rx" ] && echo "iw_rx=$rx"
+  [ -n "$fq" ] && echo "iw_freq=$fq"
+  [ -n "$sg" ] && echo "iw_sig=$sg"
 fi`
     readonly property string upowerScript: `export LC_ALL=C.UTF-8 2>/dev/null || export LC_ALL=C
 if command -v upower >/dev/null 2>&1; then
