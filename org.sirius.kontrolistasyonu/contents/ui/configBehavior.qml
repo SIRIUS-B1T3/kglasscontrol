@@ -16,6 +16,10 @@ KCM.SimpleKCM {
     property bool cfg_volumeFeedbackDefault
     property string cfg_hiddenTiles
     property string cfg_extraTiles
+    property alias cfg_collapseTiles: collapseTilesCheck.checked
+    property alias cfg_collapsedTileRows: collapsedRowsSpin.value
+    property bool cfg_collapseTilesDefault
+    property int cfg_collapsedTileRowsDefault
     property string cfg_tileOrder
     property string cfg_tileOrderDefault
     property alias cfg_panelCustomIcon: panelIconField.text
@@ -234,6 +238,18 @@ KCM.SimpleKCM {
                 visible: searchBar.matches("karo gosterilecek ucak modu airplane")
                 checked: page.csv(page.cfg_extraTiles).indexOf("airplane") >= 0
                 onToggled: page.setExtra("airplane", checked)
+            }
+            QQC2.CheckBox {
+                id: collapseTilesCheck
+                Kirigami.FormData.label: "Fazla karolar:"
+                visible: searchBar.matches("karo fazla daralt one ui daha fazla genislet satir")
+                text: "One UI tarzı daralt (tıklayınca aşağı doğru genişler)"
+            }
+            QQC2.SpinBox {
+                id: collapsedRowsSpin
+                Kirigami.FormData.label: "Daraltılmış satır sayısı:"
+                visible: collapseTilesCheck.checked && searchBar.matches("karo fazla daralt one ui satir sayi")
+                from: 1; to: 4
             }
             QQC2.Label {
                 opacity: 0.65

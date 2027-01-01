@@ -224,8 +224,18 @@ Item {
                     property string pendingOrder: ""
                     readonly property int itemCount: liveOrder.length > 0 ? liveOrder.length : app.visibleTiles.length
                     readonly property int rows: Math.max(1, Math.ceil(itemCount / cols))
-                    implicitHeight: itemCount > 0 ? (rows * cellH + Math.max(0, rows - 1) * rowGap) : 0
+                    readonly property int maxCollapsedRows: Math.max(1, app.cfg.collapsedTileRows || 2)
+                    readonly property bool canCollapse: !!app.cfg.collapseTiles && rows > maxCollapsedRows
+                    property bool tilesExpanded: false
+                    readonly property bool isCollapsed: canCollapse && !tilesExpanded && !app.editMode
+                    readonly property int shownRows: isCollapsed ? maxCollapsedRows : rows
+                    readonly property int hiddenCount: isCollapsed ? Math.max(0, itemCount - maxCollapsedRows * cols) : 0
+                    readonly property real fullHeight: itemCount > 0 ? (rows * cellH + Math.max(0, rows - 1) * rowGap) : 0
+                    readonly property real targetHeight: itemCount > 0 ? (shownRows * cellH + Math.max(0, shownRows - 1) * rowGap) : 0
+                    implicitHeight: targetHeight
                     Layout.preferredHeight: implicitHeight
+                    clip: draggingId === "" && (isCollapsed || implicitHeight < fullHeight - 1)
+                    Behavior on implicitHeight { NumberAnimation { duration: app.dur(260); easing.type: Easing.OutCubic } }
 
                     function slotX(idx) { return (idx % cols) * (cellW + colGap) }
                     function slotY(idx) { return Math.floor(idx / cols) * (cellH + rowGap) }
@@ -291,6 +301,7 @@ Item {
                     Connections {
                         target: panel.app
                         function onVisibleTilesChanged() { tilesArea.syncFromApp() }
+                        function onPopupOpenChanged() { if (!panel.app.popupOpen) tilesArea.tilesExpanded = false }
                         function onEditModeChanged() {
                             if (!panel.app.editMode) {
                                 if (tilesArea.draggingId !== "") tilesArea.commitDrag()
@@ -353,6 +364,53 @@ Item {
                             hasPage: app.cfg.tileShape === 4 ? (info.chevron === true) : (info.page !== "" || info.kcm !== "")
                             onClicked: app.tileClick(modelData)
                             onAltClicked: app.tileAlt(modelData)
+                        }
+                    }
+                }
+
+                // ── One UI 8 tarzı karo genişlet / daralt tutamacı ──
+                Item {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 24
+                    visible: tilesArea.canCollapse && !app.editMode
+
+                    Rectangle {
+                        anchors.centerIn: parent
+                        height: 22
+                        width: expandRow.implicitWidth + 20
+                        radius: height / 2
+                        color: Qt.alpha(Kirigami.Theme.textColor, expandMa.pressed ? 0.18 : (expandMa.containsMouse ? 0.13 : 0.07))
+                        border.width: app.glass ? 1 : 0
+                        border.color: Qt.alpha(Kirigami.Theme.textColor, 0.10)
+                        scale: expandMa.pressed ? 0.96 : 1.0
+                        Behavior on color { ColorAnimation { duration: app.dur(120) } }
+                        Behavior on scale { NumberAnimation { duration: app.dur(100) } }
+
+                        RowLayout {
+                            id: expandRow
+                            anchors.centerIn: parent
+                            spacing: 5
+                            Item {
+                                Layout.preferredWidth: 12; Layout.preferredHeight: 12
+                                rotation: tilesArea.tilesExpanded ? 180 : 0
+                                Behavior on rotation { NumberAnimation { duration: app.dur(240); easing.type: Easing.OutCubic } }
+                                SysIcon { anchors.fill: parent; names: ["arrow-down", "go-down", "go-down-symbolic"] }
+                            }
+                            QQC2.Label {
+                                text: tilesArea.tilesExpanded ? "Daha az" : ("+" + tilesArea.hiddenCount + " daha fazla")
+                                font.pixelSize: 11
+                                font.weight: Font.Medium
+                                opacity: 0.78
+                                color: Kirigami.Theme.textColor
+                            }
+                        }
+
+                        MouseArea {
+                            id: expandMa
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: tilesArea.tilesExpanded = !tilesArea.tilesExpanded
                         }
                     }
                 }

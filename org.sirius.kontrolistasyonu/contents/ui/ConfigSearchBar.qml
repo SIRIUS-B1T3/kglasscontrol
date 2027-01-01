@@ -39,7 +39,7 @@ ColumnLayout {
 
         { tab: "Karolar ve Davranış", label: "Panel butonu ikonu / özel simge seçici", keys: "panel buton ikon simge icon degistir sec ozel kontrol merkezi" },
         { tab: "Karolar ve Davranış", label: "Panelde görünen durum simgeleri (Wi-Fi, BT, Ses, Pil)", keys: "panel simge wifi bluetooth ses pil yuzde" },
-        { tab: "Karolar ve Davranış", label: "Karoya tıklama davranışı ve gösterilecek karolar", keys: "karo tikla wifi bluetooth rahatsiz etme gece isigi koyu tema guc tasarrufu kde connect kafein ekran al ucak modu sira sifirla" },
+        { tab: "Karolar ve Davranış", label: "Karoya tıklama davranışı, fazla karoları daraltma (One UI) ve gösterilecek karolar", keys: "karo tikla daralt one ui daha fazla genislet satir wifi bluetooth rahatsiz etme gece isigi koyu tema guc tasarrufu kde connect kafein ekran al ucak modu sira sifirla" },
         { tab: "Karolar ve Davranış", label: "Panel içeriği (medya, kaydırıcı, CPU/RAM, ipucu, ses önizleme)", keys: "panel icerik medya kaydirici cpu ram serit ipucu ses onizleme feedback" },
 
         { tab: "Özel Komutlar", label: "Özel komut karoları ekle / düzenle", keys: "ozel komut custom tile script calistir terminal" },

@@ -19,7 +19,7 @@ Item {
         "blurIntensity", "blurSaturation", "popupWidth",
         "animations", "animSpeed", "clickMode", "showMedia", "mediaBlurBg", "panelMediaBlur",
         "showSliders", "showStats",
-        "showHint", "hiddenTiles", "tileOrder", "customTiles", "extraTiles",
+        "showHint", "hiddenTiles", "collapseTiles", "collapsedTileRows", "tileOrder", "customTiles", "extraTiles",
         "raiseMaxVolume", "volumeFeedback", "panelCustomIcon", "panelWifi", "panelBt", "panelVolume",
         "panelBattery", "panelBatteryText", "updateRepo", "autoCheckUpdates",
         "autoInstallUpdates", "createBackup", "dismissedVersion"

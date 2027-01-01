@@ -36,6 +36,8 @@
     <entry name="showStats" type="Bool"><default>true</default></entry>
     <entry name="showHint" type="Bool"><default>true</default></entry>
     <entry name="hiddenTiles" type="String"><default>caffeine,profile,shot</default></entry>
+    <entry name="collapseTiles" type="Bool"><default>true</default></entry>
+    <entry name="collapsedTileRows" type="Int"><default>2</default></entry>
     <entry name="tileOrder" type="String"><default></default></entry>
     <entry name="customTiles" type="String"><default>[]</default></entry>
     <entry name="extraTiles" type="String"><default></default></entry>
