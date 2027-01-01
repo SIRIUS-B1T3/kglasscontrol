@@ -16,9 +16,12 @@ PlasmoidItem {
     readonly property int cardRadius: cfg.cardRadius
     readonly property bool glass: cfg.glass
     readonly property color cardColor: Qt.alpha(Kirigami.Theme.textColor, cfg.cardOpacity / 100)
-    readonly property bool darkTheme: (0.299 * Kirigami.Theme.backgroundColor.r
-                                     + 0.587 * Kirigami.Theme.backgroundColor.g
-                                     + 0.114 * Kirigami.Theme.backgroundColor.b) < 0.5
+    readonly property color _themeBg: Kirigami.Theme.backgroundColor
+    readonly property bool darkTheme: (0.299 * _themeBg.r
+                                     + 0.587 * _themeBg.g
+                                     + 0.114 * _themeBg.b) < 0.5
+    on_ThemeBgChanged: reapplyThemeAndBlur()
+    onDarkThemeChanged: reapplyThemeAndBlur()
     readonly property var be: beObj
     readonly property var updater: updaterObj
     readonly property var customList: { try { var a = JSON.parse(cfg.customTiles); return Array.isArray(a) ? a : [] } catch (e) { return [] } }
@@ -66,7 +69,7 @@ PlasmoidItem {
     Updater {
         id: updaterObj
         repo: root.cfg.updateRepo || "SIRIUS-B1T3/kglasscontrol"
-        currentVersion: (Plasmoid && Plasmoid.metaData && Plasmoid.metaData.version) ? Plasmoid.metaData.version : "3.36"
+        currentVersion: (Plasmoid && Plasmoid.metaData && Plasmoid.metaData.version) ? Plasmoid.metaData.version : "3.37"
         createBackup: !!root.cfg.createBackup
         configStore: cfgStore
     }
@@ -497,6 +500,11 @@ PlasmoidItem {
             })
             d.widthChanged.connect(function () { Qt.callLater(root.updateNativeBlur); blurSettleTimer.restart() })
             d.heightChanged.connect(function () { Qt.callLater(root.updateNativeBlur); blurSettleTimer.restart() })
+            d.backgroundHintsChanged.connect(function () {
+                if (root.cfg.backgroundStyle !== 0 && d.backgroundHints !== PlasmaCore.Dialog.NoBackground) {
+                    Qt.callLater(root.reapplyThemeAndBlur)
+                }
+            })
             ownDialog = d
             applyDialogProps()
             Qt.callLater(root.updateNativeBlur)
@@ -531,11 +539,41 @@ PlasmoidItem {
             }
         } catch (e) {}
     }
+    function reapplyThemeAndBlur() {
+        if (!ownDialog) return
+        applyDialogProps()
+        Qt.callLater(updateNativeBlur)
+        blurSettleTimer.restart()
+        themeBlurTimer.restart()
+        themeBlurLateTimer.restart()
+    }
     Timer {
         id: blurSettleTimer
         interval: 60
         repeat: false
         onTriggered: root.updateNativeBlur()
+    }
+    Timer {
+        id: themeBlurTimer
+        interval: 380
+        repeat: false
+        onTriggered: {
+            if (root.ownDialog) {
+                root.applyDialogProps()
+                root.updateNativeBlur()
+            }
+        }
+    }
+    Timer {
+        id: themeBlurLateTimer
+        interval: 900
+        repeat: false
+        onTriggered: {
+            if (root.ownDialog) {
+                root.applyDialogProps()
+                root.updateNativeBlur()
+            }
+        }
     }
     Timer { id: armDeactivate; interval: 500; onTriggered: { if (root.ownDialog && root.popupOpen) { try { root.ownDialog.hideOnWindowDeactivate = true } catch (e) {} } } }
     Connections {

@@ -7,7 +7,7 @@ Item {
     visible: false
 
     property string repo: "SIRIUS-B1T3/kglasscontrol"
-    property string currentVersion: "3.36"
+    property string currentVersion: "3.37"
     property bool createBackup: false
     property string backupDir: "~/.local/share/kglasscontrol/backups"
     property string backupsTotalSize: ""
@@ -160,6 +160,51 @@ Item {
         run(launch)
     }
 
+    function _decodeXml(s) {
+        return String(s || "")
+            .replace(/&lt;/g, "<").replace(/&gt;/g, ">")
+            .replace(/&quot;/g, "\"").replace(/&#39;/g, "'").replace(/&apos;/g, "'")
+            .replace(/&amp;/g, "&")
+    }
+
+    function _parseAtomReleases(xml, cleanRepo) {
+        var list = []
+        var entryRe = /<entry>([\s\S]*?)<\/entry>/g
+        var m
+        while ((m = entryRe.exec(xml)) !== null) {
+            var block = m[1]
+            var lm = /href="[^"]*\/releases\/tag\/([^"]+)"/.exec(block)
+            var tm = /<title[^>]*>([\s\S]*?)<\/title>/.exec(block)
+            var um = /<updated>([^<]+)<\/updated>/.exec(block)
+            var cm = /<content[^>]*>([\s\S]*?)<\/content>/.exec(block)
+            var tag = lm ? decodeURIComponent(lm[1]) : (tm ? _decodeXml(tm[1]).trim() : "")
+            if (!tag) continue
+            var ver = tag.replace(/^[vV]/, "")
+            var name = tm ? _decodeXml(tm[1]).trim() : tag
+            var body = ""
+            if (cm) {
+                body = _decodeXml(cm[1])
+                    .replace(/<li[^>]*>/gi, "• ")
+                    .replace(/<\/(li|p|div|h[1-6])>/gi, "\n")
+                    .replace(/<br\s*\/?>/gi, "\n")
+                    .replace(/<[^>]+>/g, "")
+                    .replace(/\n{2,}/g, "\n")
+                    .trim()
+            }
+            list.push({
+                tag: tag,
+                version: ver,
+                name: name,
+                body: body,
+                publishedAt: um ? um[1].slice(0, 10) : "",
+                downloadUrl: "https://github.com/" + cleanRepo + "/releases/download/" + encodeURIComponent(tag) + "/org.sirius.kontrolistasyonu.plasmoid",
+                isZip: true,
+                prerelease: false
+            })
+        }
+        return list
+    }
+
     function checkUpdates(autoInstall) {
         if (checking || installing) return
         var cleanRepo = String(repo || "").trim().replace(/^https?:\/\/github\.com\//, "").replace(/\/+$/, "")
@@ -174,9 +219,25 @@ Item {
         lastCheckAt = Date.now()
 
         refreshVersion(function () {
-            var cmd = "curl -fsSL --connect-timeout 8 --max-time 15 -H 'Accept: application/vnd.github+json' "
-                    + shq("https://api.github.com/repos/" + cleanRepo + "/releases?per_page=20")
-            run(cmd, function (out, err, code) {
+            var apiUrl = "https://api.github.com/repos/" + cleanRepo + "/releases?per_page=20"
+            var atomUrl = "https://github.com/" + cleanRepo + "/releases.atom"
+            var script = [
+                "BODY=$(curl -sS --connect-timeout 8 --max-time 15 -H 'Accept: application/vnd.github+json' -H 'User-Agent: kglasscontrol' -w '\\n##HTTP=%{http_code}' " + shq(apiUrl) + " 2>/dev/null || true)",
+                "CODE=$(printf '%s\\n' \"$BODY\" | tail -n 1 | sed 's/^##HTTP=//')",
+                "if [ \"$CODE\" = '200' ]; then",
+                "  echo '##FMT=json'",
+                "  printf '%s\\n' \"$BODY\" | sed '$d'",
+                "else",
+                "  ATOM=$(curl -fsSL --connect-timeout 8 --max-time 15 -H 'User-Agent: kglasscontrol' " + shq(atomUrl) + " 2>/dev/null || true)",
+                "  if [ -n \"$ATOM\" ]; then",
+                "    echo '##FMT=atom'",
+                "    printf '%s\\n' \"$ATOM\"",
+                "  else",
+                "    exit 1",
+                "  fi",
+                "fi"
+            ].join("\n")
+            run("bash -c " + shq(script), function (out, err, code) {
                 checking = false
                 if (code !== 0 || !out.trim()) {
                     errorText = "Sürümler alınamadı (ağ hatası veya henüz release yayınlanmamış)."
@@ -184,40 +245,45 @@ Item {
                     return
                 }
                 try {
-                    var raw = JSON.parse(out)
-                    if (!Array.isArray(raw)) {
-                        errorText = (raw && raw.message) ? raw.message : "Beklenmeyen API yanıtı."
-                        statusText = ""
-                        return
-                    }
                     var list = []
-                    for (var i = 0; i < raw.length; i++) {
-                        var r = raw[i]
-                        if (r.draft) continue
-                        var dl = r.tarball_url || ""
-                        var isZip = false
-                        if (Array.isArray(r.assets)) {
-                            for (var j = 0; j < r.assets.length; j++) {
-                                var a = r.assets[j]
-                                if (/\.(plasmoid|zip)$/i.test(a.name || "")) {
-                                    dl = a.browser_download_url
-                                    isZip = true
-                                    break
+                    if (out.indexOf("##FMT=atom") === 0) {
+                        list = _parseAtomReleases(out.substring(out.indexOf("\n") + 1), cleanRepo)
+                    } else {
+                        var jsonPart = out.indexOf("##FMT=json") === 0 ? out.substring(out.indexOf("\n") + 1) : out
+                        var raw = JSON.parse(jsonPart)
+                        if (!Array.isArray(raw)) {
+                            errorText = (raw && raw.message) ? raw.message : "Beklenmeyen API yanıtı."
+                            statusText = ""
+                            return
+                        }
+                        for (var i = 0; i < raw.length; i++) {
+                            var r = raw[i]
+                            if (r.draft) continue
+                            var dl = r.tarball_url || ""
+                            var isZip = false
+                            if (Array.isArray(r.assets)) {
+                                for (var j = 0; j < r.assets.length; j++) {
+                                    var a = r.assets[j]
+                                    if (/\.(plasmoid|zip)$/i.test(a.name || "")) {
+                                        dl = a.browser_download_url
+                                        isZip = true
+                                        break
+                                    }
                                 }
                             }
+                            var tag = r.tag_name || ""
+                            var ver = tag.replace(/^[vV]/, "")
+                            list.push({
+                                tag: tag,
+                                version: ver,
+                                name: r.name || tag,
+                                body: (r.body || "").trim(),
+                                publishedAt: (r.published_at || "").slice(0, 10),
+                                downloadUrl: dl,
+                                isZip: isZip,
+                                prerelease: !!r.prerelease
+                            })
                         }
-                        var tag = r.tag_name || ""
-                        var ver = tag.replace(/^[vV]/, "")
-                        list.push({
-                            tag: tag,
-                            version: ver,
-                            name: r.name || tag,
-                            body: (r.body || "").trim(),
-                            publishedAt: (r.published_at || "").slice(0, 10),
-                            downloadUrl: dl,
-                            isZip: isZip,
-                            prerelease: !!r.prerelease
-                        })
                     }
                     releases = list
                     var latest = null
