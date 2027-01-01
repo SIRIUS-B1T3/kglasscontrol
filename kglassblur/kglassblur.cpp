@@ -226,11 +226,33 @@ bool BlurHelper::eventFilter(QObject *watched, QEvent *event)
             auto *se = static_cast<QPlatformSurfaceEvent *>(event);
             if (se->surfaceEventType() == QPlatformSurfaceEvent::SurfaceCreated) {
                 if (m_blurEnabled) {
+                    m_hasApplied = false;
                     m_forceNextPolish = true;
                     polish();
                 }
-            } else if (se->surfaceEventType() == QPlatformSurfaceEvent::SurfaceAboutToBeDestroyed) {
-                clearBlur(m_window.data());
+            }
+            // SurfaceAboutToBeDestroyed sırasında enableBlurBehind(false) çağırma:
+            // Wayland'da pencere kapanırken yüzey yok edilir; blur özelliğini silmek kapanış
+            // animasyonunu bozar ve tekrar açılışta KF6 blur yeniden bağlamasını engeller.
+            break;
+        }
+        case QEvent::Show:
+        case QEvent::Expose: {
+            // PlasmaQuick::Dialog, NoBackground modunda Show/Expose sırasında kendi içinde
+            // enableBlurBehind(false) çağırıp blur'ü ezebilir. Olay işlendikten hemen sonra
+            // (QueuedConnection = 0 ms) ve kısa settle (60 ms) ile yuvarlak blur'ü geri yükle.
+            if (m_blurEnabled && m_window && m_window->isVisible()) {
+                m_hasApplied = false;
+                QMetaObject::invokeMethod(this, [this]() {
+                    if (m_blurEnabled && m_window && m_window->isVisible()) {
+                        applyBlur(true);
+                    }
+                }, Qt::QueuedConnection);
+                QTimer::singleShot(60, this, [this]() {
+                    if (m_blurEnabled && m_window && m_window->isVisible()) {
+                        applyBlur(true);
+                    }
+                });
             }
             break;
         }
