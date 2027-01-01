@@ -60,7 +60,7 @@ Item {
                     '  saturation: app.cfg.blurSaturation || 1.15\n' +
                     '}',
                     cardFrame, "kglassBlurItem")
-            } catch (e) { nativeBlurItem = null }
+            } catch (e) { console.warn("kglassblur load error:", e); nativeBlurItem = null }
         }
         Connections {
             target: panel.app

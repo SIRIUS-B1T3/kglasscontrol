@@ -30,6 +30,21 @@ QRegion buildInsetRoundedRegion(int w, int h, int radius)
     QVarLengthArray<QRect, 128> rects;
     rects.reserve(r * 2 + 1);
 
+    // QRegion::setRects() ön koşulu: ardışık aynı (x, width) şeritleri tek QRect olarak birleştirilmeli
+    auto appendBand = [&](int rx, int ry, int rw, int rh) {
+        if (rw <= 0 || rh <= 0) {
+            return;
+        }
+        if (!rects.isEmpty()) {
+            QRect &prev = rects.last();
+            if (prev.x() == rx && prev.width() == rw && prev.y() + prev.height() == ry) {
+                prev.setHeight(prev.height() + rh);
+                return;
+            }
+        }
+        rects.append(QRect(rx, ry, rw, rh));
+    };
+
     const double rf = static_cast<double>(r);
 
     // Üst köşe tarama satırları (yukarıdan aşağı sıralı)
@@ -37,27 +52,18 @@ QRegion buildInsetRoundedRegion(int w, int h, int radius)
         const double dy = rf - (i + 0.5);
         const double dx = rf - std::sqrt(std::max(0.0, rf * rf - dy * dy));
         const int inset = static_cast<int>(std::ceil(dx));
-        const int spanW = iw - 2 * inset;
-        if (spanW > 0) {
-            rects.append(QRect(1 + inset, 1 + i, spanW, 1));
-        }
+        appendBand(1 + inset, 1 + i, iw - 2 * inset, 1);
     }
 
-    // Orta gövde (tek QRect)
-    const int midH = ih - 2 * r;
-    if (midH > 0) {
-        rects.append(QRect(1, 1 + r, iw, midH));
-    }
+    // Orta gövde (tek QRect — üst/alt şeritlerle aynı genişlikteyse otomatik birleşir)
+    appendBand(1, 1 + r, iw, ih - 2 * r);
 
     // Alt köşe tarama satırları (yukarıdan aşağı sıralı)
     for (int i = r - 1; i >= 0; --i) {
         const double dy = rf - (i + 0.5);
         const double dx = rf - std::sqrt(std::max(0.0, rf * rf - dy * dy));
         const int inset = static_cast<int>(std::ceil(dx));
-        const int spanW = iw - 2 * inset;
-        if (spanW > 0) {
-            rects.append(QRect(1 + inset, 1 + ih - 1 - i, spanW, 1));
-        }
+        appendBand(1 + inset, 1 + ih - 1 - i, iw - 2 * inset, 1);
     }
 
     QRegion region;

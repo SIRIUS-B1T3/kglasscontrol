@@ -67,7 +67,7 @@ PlasmoidItem {
     Updater {
         id: updaterObj
         repo: root.cfg.updateRepo || "SIRIUS-B1T3/kglasscontrol"
-        currentVersion: (Plasmoid && Plasmoid.metaData && Plasmoid.metaData.version) ? Plasmoid.metaData.version : "3.40"
+        currentVersion: (Plasmoid && Plasmoid.metaData && Plasmoid.metaData.version) ? Plasmoid.metaData.version : "3.41"
         createBackup: !!root.cfg.createBackup
         configStore: cfgStore
     }
@@ -113,6 +113,7 @@ PlasmoidItem {
                 try { ownDialog.hideOnWindowDeactivate = false } catch (e) {}
                 ownDialog.visible = true
                 Qt.callLater(positionDialog)
+                if (ownContent && ownContent.reapplyBlur) Qt.callLater(ownContent.reapplyBlur)
                 try { ownDialog.requestActivate() } catch (e) {}
                 armDeactivate.restart()
             } else {
