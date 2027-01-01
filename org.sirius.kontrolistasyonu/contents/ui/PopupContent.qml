@@ -43,10 +43,10 @@ Item {
         anchors.fill: parent
         anchors.margins: panel.shadowPad
 
-        // Çerçevesiz modlar: yüksek kontrastlı buzlu saydam kart (1) veya duvar kâğıdı camı (2)
+        // Özelleştirilebilir Kart (1): yuvarlak köşeli + canlı KWin blur + ince cam kenarlık
         Rectangle {
             anchors.fill: parent
-            visible: app.cfg.backgroundStyle === 1
+            visible: app.cfg.backgroundStyle !== 0
             radius: panel.outerRadius
             readonly property color baseSurface: app.darkTheme
                 ? Kirigami.Theme.backgroundColor
@@ -64,15 +64,6 @@ Item {
                 border.width: 1
                 border.color: app.darkTheme ? Qt.rgba(1, 1, 1, 0.05) : Qt.rgba(1, 1, 1, 0.72)
             }
-        }
-        GlassBackground {
-            anchors.fill: parent
-            visible: app.cfg.backgroundStyle === 2
-            active: app.popupOpen && app.cfg.backgroundStyle === 2
-            wallpaper: app.be.wallpaper
-            radius: panel.outerRadius
-            tint: app.cfg.glassTint / 100
-            blurAmount: app.cfg.glassBlur / 100
         }
         // İsteğe bağlı tüm panel albüm bulanıklığı + Medya tam ekran sayfasında kenarsız (beyaz çerçevesiz) albüm arka planı
         AlbumBlurBg {

@@ -35,9 +35,6 @@ KCM.SimpleKCM {
     property double cfg_blurContrastDefault
     property double cfg_blurIntensityDefault
     property double cfg_blurSaturationDefault
-    property alias cfg_glassTint: glassTintSlider.value
-    property alias cfg_glassBlur: glassBlurSlider.value
-    property int cfg_glassTintDefault; property int cfg_glassBlurDefault
 
     property int kwinBlurStrength: 10
     property int kwinNoiseStrength: 2
@@ -239,18 +236,17 @@ KCM.SimpleKCM {
             Item {
                 Kirigami.FormData.isSection: true
                 Kirigami.FormData.label: "Arka plan"
-                visible: searchBar.matches("arka plan background kwin bulaniklik blur cercevesiz saydam kart golge ozel opaklik opacity cam duvar kagidi")
+                visible: searchBar.matches("arka plan background kde varsayilan default ozellestirilebilir kart kwin bulaniklik blur opaklik opacity")
             }
             QQC2.ComboBox {
                 id: bgBox
                 Kirigami.FormData.label: "Panel arka planı:"
-                visible: searchBar.matches("panel arka plan background kwin bulaniklik blur cercevesiz saydam kart golge duvar kagidi")
-                model: ["Gerçek KWin bulanıklığı (canlı arka plan blur + gölge)", "Çerçevesiz saydam kart (ekstra yuvarlak köşe, gölgeli)", "Duvar kâğıdı camı (sadece masaüstü duvar kâğıdını bulanıklaştırır)"]
+                visible: searchBar.matches("panel arka plan background kde varsayilan default ozellestirilebilir kart blur")
+                model: ["KDE Varsayılan (Plasma teması)", "Özelleştirilebilir Kart (canlı yuvarlak blur)"]
             }
             RowLayout {
                 Kirigami.FormData.label: "Özel kart opaklığı:"
-                visible: searchBar.matches("ozel kart opaklik opacity saydam blur")
-                enabled: bgBox.currentIndex === 1
+                visible: bgBox.currentIndex === 1 && searchBar.matches("ozel kart opaklik opacity saydam blur")
                 QQC2.Slider { id: panelOpSlider; from: 40; to: 100; stepSize: 1 }
                 QQC2.Label { text: "%" + panelOpSlider.value }
             }
@@ -292,28 +288,6 @@ KCM.SimpleKCM {
                 }
                 QQC2.Label { text: appPage.kwinNoiseStrength + " / 14" }
             }
-            RowLayout {
-                Kirigami.FormData.label: "Cam: arka plan rengi yoğunluğu:"
-                visible: searchBar.matches("cam arka plan renk yogunluk tint")
-                enabled: bgBox.currentIndex === 2
-                QQC2.Slider { id: glassTintSlider; from: 10; to: 95; stepSize: 1 }
-                QQC2.Label { text: "%" + glassTintSlider.value }
-            }
-            RowLayout {
-                Kirigami.FormData.label: "Cam: bulanıklık:"
-                visible: searchBar.matches("cam bulaniklik blur")
-                enabled: bgBox.currentIndex === 2
-                QQC2.Slider { id: glassBlurSlider; from: 0; to: 100; stepSize: 1 }
-                QQC2.Label { text: "%" + glassBlurSlider.value }
-            }
-            QQC2.Label {
-                Layout.maximumWidth: Kirigami.Units.gridUnit * 22
-                visible: searchBar.matches("cam duvar kagidi bulaniklik blur")
-                wrapMode: Text.WordWrap
-                opacity: 0.65
-                text: "Cam modu, duvar kâğıdının popup altındaki bölümünü bulanıklaştırıp çizer (sabit duvar kâğıdı; pencerelerin arkasını bulanıklaştırmaz). Gerçek pencere blur'ü için KWin bulanıklığı modunu kullanabilirsin."
-            }
-
             Item {
                 Kirigami.FormData.isSection: true
                 Kirigami.FormData.label: "Animasyonlar"

@@ -66,7 +66,7 @@ PlasmoidItem {
     Updater {
         id: updaterObj
         repo: root.cfg.updateRepo || "SIRIUS-B1T3/kglasscontrol"
-        currentVersion: (Plasmoid && Plasmoid.metaData && Plasmoid.metaData.version) ? Plasmoid.metaData.version : "3.35"
+        currentVersion: (Plasmoid && Plasmoid.metaData && Plasmoid.metaData.version) ? Plasmoid.metaData.version : "3.36"
         createBackup: !!root.cfg.createBackup
         configStore: cfgStore
     }
@@ -517,7 +517,7 @@ PlasmoidItem {
     function updateNativeBlur() {
         if (!ownDialog || !blurHelper) return
         try {
-            if (ownDialog.visible && !useStd && cfg.backgroundStyle === 1) {
+            if (ownDialog.visible && !useStd && cfg.backgroundStyle !== 0) {
                 var pad = 12
                 var cw = Math.max(0, Math.round(ownDialog.width) - pad * 2)
                 var ch = Math.max(0, Math.round(ownDialog.height) - pad * 2)
