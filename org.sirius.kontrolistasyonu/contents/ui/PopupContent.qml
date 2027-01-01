@@ -8,6 +8,7 @@ import "parsers.js" as P
 Item {
     id: panel
     property var app
+    function reapplyBlur() { if (cardFrame.nativeBlurItem) cardFrame.nativeBlurItem.reapply() }
     Kirigami.Theme.colorSet: Kirigami.Theme.Window
     Kirigami.Theme.inherit: false
     readonly property int pad: app.cfg.backgroundStyle === 0 ? 10 : 16
@@ -43,22 +44,52 @@ Item {
         anchors.fill: parent
         anchors.margins: panel.shadowPad
 
-        // Özelleştirilebilir Kart (1): yuvarlak köşeli + canlı KWin blur + ince cam kenarlık
+        // Yüksek performanslı, QQuickItem::updatePolish() senkronlu yuvarlak KWin blur katmanı
+        // (Kapanış animasyonunda maskeyi asla sıfırlamaz; 1px inset anti-aliasing uygular)
+        property var nativeBlurItem: null
+        Component.onCompleted: {
+            try {
+                nativeBlurItem = Qt.createQmlObject(
+                    'import QtQuick\nimport "blur" as KGlassBlur\n' +
+                    'KGlassBlur.BlurHelper {\n' +
+                    '  anchors.fill: parent\n' +
+                    '  blurEnabled: !app.useStd && app.cfg.backgroundStyle !== 0\n' +
+                    '  radius: Math.round(panel.outerRadius)\n' +
+                    '  contrast: app.cfg.blurContrast || 1.05\n' +
+                    '  intensity: app.cfg.blurIntensity || 1.0\n' +
+                    '  saturation: app.cfg.blurSaturation || 1.15\n' +
+                    '}',
+                    cardFrame, "kglassBlurItem")
+            } catch (e) { nativeBlurItem = null }
+        }
+        Connections {
+            target: panel.app
+            function onDarkThemeChanged() {
+                if (cardFrame.nativeBlurItem) cardFrame.nativeBlurItem.reapply()
+            }
+            function on_ThemeBgChanged() {
+                if (cardFrame.nativeBlurItem) cardFrame.nativeBlurItem.reapply()
+            }
+        }
+
+        // Özelleştirilebilir Kart (1): yuvarlak köşeli + canlı KWin blur + 1px anti-aliased cam kenarlık
         Rectangle {
             anchors.fill: parent
             visible: app.cfg.backgroundStyle !== 0
+            antialiasing: true
             radius: panel.outerRadius
             readonly property color baseSurface: app.darkTheme
                 ? Kirigami.Theme.backgroundColor
                 : Qt.tint(Kirigami.Theme.backgroundColor, Qt.rgba(0.87, 0.91, 0.96, 0.42))
             color: Qt.alpha(baseSurface, app.cfg.panelOpacity / 100)
             border.width: 1
-            border.color: app.darkTheme ? Qt.rgba(1, 1, 1, 0.14) : Qt.rgba(0, 0, 0, 0.16)
+            border.color: app.darkTheme ? Qt.rgba(1, 1, 1, 0.16) : Qt.rgba(0, 0, 0, 0.16)
 
             // İnce iç cam parıltısı (tutarlı yükseltilmiş kart görünümü)
             Rectangle {
                 anchors.fill: parent
                 anchors.margins: 1
+                antialiasing: true
                 radius: Math.max(0, parent.radius - 1)
                 color: "transparent"
                 border.width: 1
