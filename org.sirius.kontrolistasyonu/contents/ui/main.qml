@@ -68,7 +68,7 @@ PlasmoidItem {
     Updater {
         id: updaterObj
         repo: root.cfg.updateRepo || "SIRIUS-B1T3/kglasscontrol"
-        currentVersion: (Plasmoid && Plasmoid.metaData && Plasmoid.metaData.version) ? Plasmoid.metaData.version : "3.42"
+        currentVersion: (Plasmoid && Plasmoid.metaData && Plasmoid.metaData.version) ? Plasmoid.metaData.version : "3.43"
         createBackup: !!root.cfg.createBackup
         configStore: cfgStore
     }
@@ -122,7 +122,6 @@ PlasmoidItem {
                 armDeactivate.stop()
                 blurSettleTimer.stop()
                 ownDialog.visible = false
-                updateLiveBlur()
             }
         }
     }
@@ -493,9 +492,10 @@ PlasmoidItem {
                 if (!d.visible) {
                     root.closedAt = Date.now()
                     if (root.popupOpen && !root.useStd) root.popupOpen = false
+                } else {
+                    Qt.callLater(root.updateLiveBlur)
+                    blurSettleTimer.restart()
                 }
-                Qt.callLater(root.updateLiveBlur)
-                if (d.visible) blurSettleTimer.restart()
             })
             d.widthChanged.connect(function () { Qt.callLater(root.updateLiveBlur); blurSettleTimer.restart() })
             d.heightChanged.connect(function () { Qt.callLater(root.updateLiveBlur); blurSettleTimer.restart() })
@@ -542,7 +542,7 @@ PlasmoidItem {
                 var inten = cfg.blurIntensity || 1.0
                 var sat = cfg.blurSaturation || 1.15
                 blurHelper.setBlur(ownDialog, cw > 0 && ch > 0, pad, pad, cw, ch, rad, con, inten, sat)
-            } else if (cfg.backgroundStyle !== 0) {
+            } else if (useStd || cfg.backgroundStyle === 0) {
                 blurHelper.setBlur(ownDialog, false, 0, 0, 0, 0, 0, 1.0, 1.0, 1.0)
             }
         } catch (e) {}

@@ -86,9 +86,14 @@ void ControlBlurHelper::applyNow()
     if (!m_window) {
         return;
     }
-    if (!m_enabled || m_width <= 0 || m_height <= 0 || !m_window->isVisible()) {
+    if (!m_enabled) {
         KWindowEffects::enableBlurBehind(m_window, false);
         KWindowEffects::enableBackgroundContrast(m_window, false);
+        return;
+    }
+    // Pencere kapanıyorken (!isVisible()) blur'ü KESİNLİKLE kaldırma —
+    // KWin kapanış animasyonu boyunca mevcut yuvarlak blur maskesini arayüzle birlikte yumuşakça eritir.
+    if (m_width <= 0 || m_height <= 0 || !m_window->isVisible()) {
         return;
     }
 
@@ -123,9 +128,7 @@ bool ControlBlurHelper::eventFilter(QObject *watched, QEvent *event)
     if (watched == m_window) {
         switch (event->type()) {
         case QEvent::Hide:
-            m_enabled = false;
-            KWindowEffects::enableBlurBehind(m_window, false);
-            KWindowEffects::enableBackgroundContrast(m_window, false);
+            // Kapanış animasyonu sırasında blur'ü kaldırma; KWin animasyonu tamamlanana kadar maskeyi korur.
             break;
         case QEvent::Show:
         case QEvent::Expose:
