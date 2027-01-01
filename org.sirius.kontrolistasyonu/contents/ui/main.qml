@@ -26,6 +26,7 @@ PlasmoidItem {
     property string shownPage: ""
     property bool popupOpen: false
     property real closedAt: 0
+    property real _lastToggleAt: 0
     readonly property int panelLocation: Plasmoid.location
     property Item compactItem: null
     property Item popupAnchorItem: null
@@ -38,6 +39,8 @@ PlasmoidItem {
     function dur(ms) { return Math.round(ms * speed) }
 
     Plasmoid.icon: "preferences-system"
+    activationTogglesExpanded: false
+    preferredRepresentation: compactRepresentation
     // stil 0 = tema çerçevesi (KWin blur'ü), 1/2 = çerçevesiz özel kart / cam
     Plasmoid.backgroundHints: cfg.backgroundStyle === 0 ? 1 : 0
     toolTipMainText: "Kontrol İstasyonu"
@@ -63,7 +66,7 @@ PlasmoidItem {
     Updater {
         id: updaterObj
         repo: root.cfg.updateRepo || "SIRIUS-B1T3/kglasscontrol"
-        currentVersion: (Plasmoid && Plasmoid.metaData && Plasmoid.metaData.version) ? Plasmoid.metaData.version : "3.33"
+        currentVersion: (Plasmoid && Plasmoid.metaData && Plasmoid.metaData.version) ? Plasmoid.metaData.version : "3.34"
         createBackup: !!root.cfg.createBackup
         configStore: cfgStore
     }
@@ -119,13 +122,24 @@ PlasmoidItem {
             }
         }
     }
+    function togglePopup() {
+        var now = Date.now()
+        if (now - _lastToggleAt < 240) return
+        if (!popupOpen && now - closedAt < 220) return
+        _lastToggleAt = now
+        if (!useStd && expanded) expanded = false
+        popupOpen = !popupOpen
+    }
+    Connections {
+        target: Plasmoid
+        function onActivated() { root.togglePopup() }
+    }
     onExpandedChanged: {
         if (useStd) {
             popupOpen = expanded
         } else if (expanded) {
             expanded = false
-            if (popupOpen) popupOpen = false
-            else if (Date.now() - closedAt > 250) popupOpen = true
+            Qt.callLater(function () { if (!root.useStd && root.expanded) root.expanded = false })
         }
     }
     function openPage(p) { page = p }
@@ -299,8 +313,7 @@ PlasmoidItem {
         Layout.maximumWidth: singleIconMode ? squareSide : Layout.preferredWidth
         Layout.minimumHeight: Kirigami.Units.iconSizes.smallMedium
         Component.onCompleted: { root.compactItem = compact; root.popupAnchorItem = popupAnchor }
-        onClicked: mouse => { if (mouse.button === Qt.MiddleButton) root.be.toggleMute(); else if (root.popupOpen) root.popupOpen = false
-            else if (Date.now() - root.closedAt > 300) root.popupOpen = true }
+        onClicked: mouse => { if (mouse.button === Qt.MiddleButton) root.be.toggleMute(); else root.togglePopup() }
         onWheel: wheel => { root.volTimerSet(Math.max(0, Math.min(root.maxVol, root.be.volume + (wheel.angleDelta.y > 0 ? 0.05 : -0.05)))); root.volFeedback() }
 
         // Wayland + X11 akıllı konum çıpası (PlasmaCore.Dialog.visualParent bunu okur)
@@ -462,9 +475,12 @@ PlasmoidItem {
     function ensureDialog() {
         if (ownDialog || dialogFailed || cfg.popupMode !== 1) return
         try {
+            var initBg = cfg.backgroundStyle === 0
+                ? "PlasmaCore.Dialog.StandardBackground"
+                : "PlasmaCore.Dialog.NoBackground"
             var d = Qt.createQmlObject(
                 "import QtQuick\nimport org.kde.plasma.core as PlasmaCore\n" +
-                "PlasmaCore.Dialog { type: PlasmaCore.Dialog.AppletPopup; flags: Qt.WindowStaysOnTopHint; hideOnWindowDeactivate: false }",
+                "PlasmaCore.Dialog { type: PlasmaCore.Dialog.AppletPopup; backgroundHints: " + initBg + "; flags: Qt.WindowStaysOnTopHint; hideOnWindowDeactivate: false }",
                 root, "kisDialog")
             var content = contentComp.createObject(root, { "app": root })
             ownContent = content
