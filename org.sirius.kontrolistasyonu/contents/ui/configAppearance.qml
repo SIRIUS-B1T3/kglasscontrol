@@ -3,8 +3,10 @@ import QtQuick.Layouts
 import QtQuick.Controls as QQC2
 import org.kde.kirigami as Kirigami
 import org.kde.kcmutils as KCM
+import org.kde.plasma.plasma5support as P5Support
 
 KCM.SimpleKCM {
+    id: appPage
     property alias cfg_layout: layoutBox.currentIndex
     property alias cfg_tileShape: shapeBox.currentIndex
     property alias cfg_columns: colSpin.value
@@ -27,9 +29,58 @@ KCM.SimpleKCM {
     property alias cfg_popupGap: gapSlider.value
     property int cfg_popupGapDefault
     property alias cfg_panelOpacity: panelOpSlider.value
+    property alias cfg_blurContrast: blurContrastSlider.value
+    property alias cfg_blurIntensity: blurIntensitySlider.value
+    property alias cfg_blurSaturation: blurSaturationSlider.value
+    property double cfg_blurContrastDefault
+    property double cfg_blurIntensityDefault
+    property double cfg_blurSaturationDefault
     property alias cfg_glassTint: glassTintSlider.value
     property alias cfg_glassBlur: glassBlurSlider.value
     property int cfg_glassTintDefault; property int cfg_glassBlurDefault
+
+    property int kwinBlurStrength: 10
+    property int kwinNoiseStrength: 2
+    property bool _kwinLoaded: false
+
+    P5Support.DataSource {
+        id: kwinExec
+        engine: "executable"
+        connectedSources: []
+        onNewData: (src, data) => {
+            kwinExec.disconnectSource(src)
+            if (src.indexOf("##READ_KWIN_BLUR##") >= 0) {
+                var lines = (data["stdout"] || "").trim().split("\n")
+                for (var i = 0; i < lines.length; i++) {
+                    var l = lines[i].trim()
+                    if (l.indexOf("STRENGTH=") === 0) {
+                        var v = parseInt(l.substring(9), 10)
+                        if (!isNaN(v) && v >= 1 && v <= 15) appPage.kwinBlurStrength = v
+                    } else if (l.indexOf("NOISE=") === 0) {
+                        var n = parseInt(l.substring(6), 10)
+                        if (!isNaN(n) && n >= 0 && n <= 14) appPage.kwinNoiseStrength = n
+                    }
+                }
+                appPage._kwinLoaded = true
+            }
+        }
+    }
+    Timer {
+        id: kwinApplyTimer
+        interval: 140
+        repeat: false
+        onTriggered: {
+            var s = Math.max(1, Math.min(15, Math.round(appPage.kwinBlurStrength)))
+            var n = Math.max(0, Math.min(14, Math.round(appPage.kwinNoiseStrength)))
+            var cmd = "kwriteconfig6 --file kwinrc --group Effect-blur --key BlurStrength " + s
+                    + " && kwriteconfig6 --file kwinrc --group Effect-blur --key NoiseStrength " + n
+                    + " && qdbus6 org.kde.KWin /Effects org.kde.kwin.Effects.reconfigureEffect blur >/dev/null 2>&1 || true"
+            kwinExec.connectSource(cmd)
+        }
+    }
+    Component.onCompleted: {
+        kwinExec.connectSource("echo '##READ_KWIN_BLUR##'; echo \"STRENGTH=$(kreadconfig6 --file kwinrc --group Effect-blur --key BlurStrength 2>/dev/null)\"; echo \"NOISE=$(kreadconfig6 --file kwinrc --group Effect-blur --key NoiseStrength 2>/dev/null)\"")
+    }
     property alias cfg_popupWidth: widthSpin.value
     property alias cfg_animations: animCheck.checked
     property alias cfg_animSpeed: speedSlider.value
@@ -198,10 +249,48 @@ KCM.SimpleKCM {
             }
             RowLayout {
                 Kirigami.FormData.label: "Özel kart opaklığı:"
-                visible: searchBar.matches("ozel kart opaklik opacity saydam")
+                visible: searchBar.matches("ozel kart opaklik opacity saydam blur")
                 enabled: bgBox.currentIndex === 1
                 QQC2.Slider { id: panelOpSlider; from: 40; to: 100; stepSize: 1 }
                 QQC2.Label { text: "%" + panelOpSlider.value }
+            }
+            RowLayout {
+                Kirigami.FormData.label: "Canlı blur kontrastı:"
+                visible: bgBox.currentIndex === 1 && searchBar.matches("canli blur bulaniklik kontrast cam")
+                QQC2.Slider { id: blurContrastSlider; from: 0.5; to: 2.0; stepSize: 0.05 }
+                QQC2.Label { text: blurContrastSlider.value.toFixed(2) }
+            }
+            RowLayout {
+                Kirigami.FormData.label: "Canlı blur yoğunluğu:"
+                visible: bgBox.currentIndex === 1 && searchBar.matches("canli blur bulaniklik yogunluk cam")
+                QQC2.Slider { id: blurIntensitySlider; from: 0.5; to: 2.0; stepSize: 0.05 }
+                QQC2.Label { text: blurIntensitySlider.value.toFixed(2) }
+            }
+            RowLayout {
+                Kirigami.FormData.label: "Canlı blur doygunluğu:"
+                visible: bgBox.currentIndex === 1 && searchBar.matches("canli blur bulaniklik doygunluk renk cam")
+                QQC2.Slider { id: blurSaturationSlider; from: 0.5; to: 2.5; stepSize: 0.05 }
+                QQC2.Label { text: blurSaturationSlider.value.toFixed(2) }
+            }
+            RowLayout {
+                Kirigami.FormData.label: "KWin blur gücü:"
+                visible: bgBox.currentIndex === 1 && searchBar.matches("kwin blur bulaniklik guc seviye")
+                QQC2.Slider {
+                    from: 1; to: 15; stepSize: 1
+                    value: appPage.kwinBlurStrength
+                    onMoved: { appPage.kwinBlurStrength = Math.round(value); if (appPage._kwinLoaded) kwinApplyTimer.restart() }
+                }
+                QQC2.Label { text: appPage.kwinBlurStrength + " / 15" }
+            }
+            RowLayout {
+                Kirigami.FormData.label: "KWin kumlanma (noise):"
+                visible: bgBox.currentIndex === 1 && searchBar.matches("kwin blur kumlanma noise doku")
+                QQC2.Slider {
+                    from: 0; to: 14; stepSize: 1
+                    value: appPage.kwinNoiseStrength
+                    onMoved: { appPage.kwinNoiseStrength = Math.round(value); if (appPage._kwinLoaded) kwinApplyTimer.restart() }
+                }
+                QQC2.Label { text: appPage.kwinNoiseStrength + " / 14" }
             }
             RowLayout {
                 Kirigami.FormData.label: "Cam: arka plan rengi yoğunluğu:"

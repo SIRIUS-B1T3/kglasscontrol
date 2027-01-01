@@ -1,2 +1,2 @@
-module org.sirius.kglassblur
+module KGlassBlur
 plugin kglassblur

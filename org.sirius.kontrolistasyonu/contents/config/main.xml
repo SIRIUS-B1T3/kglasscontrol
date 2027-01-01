@@ -21,7 +21,10 @@
     <entry name="backgroundStyle" type="Int"><default>1</default></entry>
     <entry name="glassTint" type="Int"><default>58</default></entry>
     <entry name="glassBlur" type="Int"><default>100</default></entry>
-    <entry name="panelOpacity" type="Int"><default>98</default></entry>
+    <entry name="panelOpacity" type="Int"><default>74</default></entry>
+    <entry name="blurContrast" type="Double"><default>1.05</default></entry>
+    <entry name="blurIntensity" type="Double"><default>1.0</default></entry>
+    <entry name="blurSaturation" type="Double"><default>1.15</default></entry>
     <entry name="popupWidth" type="Int"><default>380</default></entry>
     <entry name="animations" type="Bool"><default>true</default></entry>
     <entry name="animSpeed" type="Int"><default>100</default></entry>

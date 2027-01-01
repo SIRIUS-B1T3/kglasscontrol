@@ -66,7 +66,7 @@ PlasmoidItem {
     Updater {
         id: updaterObj
         repo: root.cfg.updateRepo || "SIRIUS-B1T3/kglasscontrol"
-        currentVersion: (Plasmoid && Plasmoid.metaData && Plasmoid.metaData.version) ? Plasmoid.metaData.version : "3.34"
+        currentVersion: (Plasmoid && Plasmoid.metaData && Plasmoid.metaData.version) ? Plasmoid.metaData.version : "3.35"
         createBackup: !!root.cfg.createBackup
         configStore: cfgStore
     }
@@ -113,10 +113,12 @@ PlasmoidItem {
                 ownDialog.visible = true
                 Qt.callLater(positionDialog)
                 Qt.callLater(updateNativeBlur)
+                blurSettleTimer.restart()
                 try { ownDialog.requestActivate() } catch (e) {}
                 armDeactivate.restart()
             } else {
                 armDeactivate.stop()
+                blurSettleTimer.stop()
                 ownDialog.visible = false
                 updateNativeBlur()
             }
@@ -491,15 +493,25 @@ PlasmoidItem {
                     if (root.popupOpen && !root.useStd) root.popupOpen = false
                 }
                 Qt.callLater(root.updateNativeBlur)
+                if (d.visible) blurSettleTimer.restart()
             })
-            d.widthChanged.connect(function () { Qt.callLater(root.updateNativeBlur) })
-            d.heightChanged.connect(function () { Qt.callLater(root.updateNativeBlur) })
+            d.widthChanged.connect(function () { Qt.callLater(root.updateNativeBlur); blurSettleTimer.restart() })
+            d.heightChanged.connect(function () { Qt.callLater(root.updateNativeBlur); blurSettleTimer.restart() })
             ownDialog = d
             applyDialogProps()
             Qt.callLater(root.updateNativeBlur)
+            blurSettleTimer.restart()
         } catch (e) {
             console.warn("Kontrol Istasyonu: kendi penceresi olusturulamadi, standart popup kullaniliyor:", e)
             dialogFailed = true
+        }
+    }
+    function initBlurHelper() {
+        if (blurHelper) return
+        try {
+            blurHelper = Qt.createQmlObject('import "blur" as KGlassBlur\nKGlassBlur.BlurHelper {}', root, "kglassBlurHelper")
+        } catch (e) {
+            blurHelper = null
         }
     }
     function updateNativeBlur() {
@@ -507,31 +519,39 @@ PlasmoidItem {
         try {
             if (ownDialog.visible && !useStd && cfg.backgroundStyle === 1) {
                 var pad = 12
-                var w = Math.max(0, Math.round(ownDialog.width) - pad * 2)
-                var h = Math.max(0, Math.round(ownDialog.height) - pad * 2)
-                var r = Math.max(0, cfg.cardRadius + 8)
-                blurHelper.setRoundedBlur(ownDialog, pad, pad, w, h, r, true)
+                var cw = Math.max(0, Math.round(ownDialog.width) - pad * 2)
+                var ch = Math.max(0, Math.round(ownDialog.height) - pad * 2)
+                var rad = Math.max(0, cfg.cardRadius + 8)
+                var con = cfg.blurContrast || 1.05
+                var inten = cfg.blurIntensity || 1.0
+                var sat = cfg.blurSaturation || 1.15
+                blurHelper.setBlur(ownDialog, cw > 0 && ch > 0, pad, pad, cw, ch, rad, con, inten, sat)
             } else if (cfg.backgroundStyle !== 0) {
-                blurHelper.setRoundedBlur(ownDialog, 0, 0, 0, 0, 0, false)
+                blurHelper.setBlur(ownDialog, false, 0, 0, 0, 0, 0, 1.0, 1.0, 1.0)
             }
         } catch (e) {}
+    }
+    Timer {
+        id: blurSettleTimer
+        interval: 60
+        repeat: false
+        onTriggered: root.updateNativeBlur()
     }
     Timer { id: armDeactivate; interval: 500; onTriggered: { if (root.ownDialog && root.popupOpen) { try { root.ownDialog.hideOnWindowDeactivate = true } catch (e) {} } } }
     Connections {
         target: root.cfg
-        function onBackgroundStyleChanged() { root.applyDialogProps(); Qt.callLater(root.updateNativeBlur) }
-        function onCardRadiusChanged() { Qt.callLater(root.updateNativeBlur) }
+        function onBackgroundStyleChanged() { root.applyDialogProps(); Qt.callLater(root.updateNativeBlur); blurSettleTimer.restart() }
+        function onCardRadiusChanged() { Qt.callLater(root.updateNativeBlur); blurSettleTimer.restart() }
+        function onBlurContrastChanged() { Qt.callLater(root.updateNativeBlur) }
+        function onBlurIntensityChanged() { Qt.callLater(root.updateNativeBlur) }
+        function onBlurSaturationChanged() { Qt.callLater(root.updateNativeBlur) }
         function onPopupModeChanged() {
             if (root.popupOpen) {
                 root.popupOpen = false
             }
         }
     }
-    Component.onCompleted: {
-        try {
-            blurHelper = Qt.createQmlObject("import QtQuick\nimport org.sirius.kglassblur 1.0\nBlurHelper {}", root, "kisBlurHelper")
-        } catch (e) { blurHelper = null }
-    }
+    Component.onCompleted: initBlurHelper()
     Connections {
         target: root.be
         function onIconRevChanged() {
